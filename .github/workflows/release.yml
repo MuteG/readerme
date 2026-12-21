@@ -1,0 +1,72 @@
+# 推送 v 开头的 Tag（如 v2.1.0）时，编译单文件 ReaderMe.exe 并发布到 GitHub Releases。
+# 用法：git tag v2.1.0 && git push origin v2.1.0
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 检查 Tag 与程序版本号一致
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $version = $tag.TrimStart('v')
+          $info = Get-Content 'ReaderMe/Properties/AssemblyInfo.cs' -Raw
+          if ($info -notmatch 'AssemblyVersion\("([^"]+)"\)') { throw '找不到 AssemblyVersion' }
+          if ($Matches[1] -ne $version) {
+            throw "Tag $tag 与 AssemblyInfo.cs 中的版本号 $($Matches[1]) 不一致，请先修改版本号再打 Tag。"
+          }
+
+      - name: 发布单文件 exe
+        run: dotnet publish ReaderMe\ReaderMe.csproj -p:PublishProfile=SingleFile -nologo -v minimal
+
+      - name: 打包
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $zip = "ReaderMe-$version-win-x64.zip"
+          Compress-Archive -Path publish\ReaderMe.exe -DestinationPath $zip
+          "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: 从发布履历生成说明
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $lines = Get-Content 'ReaderMe/Resources/ReleaseHistory.txt' -Encoding utf8
+          $notes = @()
+          $inSection = $false
+          foreach ($line in $lines) {
+            if ($line -match '^\uFEFF?日期：') {
+              if ($inSection) { break }
+              $date = $line
+              continue
+            }
+            if ($line -eq "版本：$version") { $inSection = $true; continue }
+            if ($inSection -and $line -ne '更新：' -and $line.Trim() -ne '') { $notes += "- $line" }
+          }
+          if ($notes.Count -eq 0) { $notes = @('（发布履历中没有这个版本的记录）') }
+          $notes += ''
+          $notes += '运行需要 [.NET 10 桌面运行时](https://dotnet.microsoft.com/download/dotnet/10.0)（Windows x64）。'
+          $notes -join "`n" | Out-File -FilePath release-notes.md -Encoding utf8
+
+      - name: 创建 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create '${{ github.ref_name }}' publish\ReaderMe.exe $env:ZIP `
+            --title "ReaderMe ${{ github.ref_name }}" --notes-file release-notes.md
