@@ -40,6 +40,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         public int ChapterPanelWidth { get; set; } = 200;
         /// <summary>自动抽取目录时是否识别夹在一行文字内部的标题</summary>
         public bool ChapterInlineTitles { get; set; } = true;
+        /// <summary>有章节信息时是否按章节显示（只显示当前章节的正文）</summary>
+        public bool ChapterReadingMode { get; set; } = true;
         public List<FileInformation> Files { get; set; } = new List<FileInformation>();
     }
 
@@ -146,6 +148,15 @@ namespace GPSoft.Tools.ReaderMe.Model
         {
             get { return m_Data.ChapterInlineTitles; }
             set { m_Data.ChapterInlineTitles = value; Save(); }
+        }
+
+        /// <summary>
+        /// 获取或者设置是否按章节显示
+        /// </summary>
+        public bool ChapterReadingMode
+        {
+            get { return m_Data.ChapterReadingMode; }
+            set { m_Data.ChapterReadingMode = value; Save(); }
         }
 
         /// <summary>
