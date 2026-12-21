@@ -33,6 +33,7 @@ namespace GPSoft.Tools.ReaderMe.Views
             windowStateController = new WindowStateController(this);
             textBoxController = new TextBoxController(txtText, this);
             CommonFunc.TextController = textBoxController;
+            textBoxController.LoadStateChanged += (s, e) => ShowStatusBarText();
 
             // 窗口句柄在显示前即可创建：用于注册系统热键、设置透明度
             IntPtr handle = new WindowInteropHelper(this).EnsureHandle();
@@ -53,7 +54,7 @@ namespace GPSoft.Tools.ReaderMe.Views
         {
             // 自动换行
             mnuItemWordWrap.IsChecked = txtText.TextWrapping != TextWrapping.NoWrap;
-            mnuItemReadOnly.IsChecked = txtText.IsReadOnly;
+            mnuItemReadOnly.IsChecked = textBoxController.IsReadOnly;
 
             SetMenuOpenHistory();
             SetMenuEncoding();
@@ -135,12 +136,13 @@ namespace GPSoft.Tools.ReaderMe.Views
         // 窗体关闭
         private void Window_Closing(object sender, CancelEventArgs e)
         {
-            // 保存状态
-            if (null != CommonFunc.ActiveFile)
+            // 保存状态（首屏尚未显示时保留原书签）
+            if (null != CommonFunc.ActiveFile && textBoxController.IsPositionReady)
             {
                 CommonFunc.ActiveFile.BookMark = textBoxController.CaretIndex;
             }
             SaveStatus();
+            textBoxController.CancelLoad();
             CommonFunc.Timer.Stop();
             // 注销热键
             CommonFunc.HotKey.UnregisterHotKeys();
@@ -402,7 +404,7 @@ namespace GPSoft.Tools.ReaderMe.Views
         {
             textBoxController.SaveFile();
             CommonFunc.ActiveFile = null;
-            txtText.Clear();
+            textBoxController.CloseDocument();
             ShowStatusBarText();
         }
 
@@ -470,7 +472,7 @@ namespace GPSoft.Tools.ReaderMe.Views
         // 主菜单“只读模式”
         private void MenuReadOnly_Click(object sender, RoutedEventArgs e)
         {
-            txtText.IsReadOnly = mnuItemReadOnly.IsChecked;
+            textBoxController.SetReadOnly(mnuItemReadOnly.IsChecked);
             CommonFunc.Config.ReadOnly = mnuItemReadOnly.IsChecked;
         }
 
@@ -581,7 +583,7 @@ namespace GPSoft.Tools.ReaderMe.Views
         {
             this.Hide();
             CommonFunc.IsMiniStatus = true;
-            miniWindow = new MiniWindow(txtText.Text, textBoxController.CaretIndex);
+            miniWindow = new MiniWindow(textBoxController.GetText(), textBoxController.CaretIndex);
             int bookMark = miniWindow.MyShowDialog();
             miniWindow = null;
             CommonFunc.IsMiniStatus = false;
@@ -642,12 +644,13 @@ namespace GPSoft.Tools.ReaderMe.Views
         // 右键菜单“做书签”：以右键点击的位置作为书签位置
         private void MenuPopBookMark_Click(object sender, RoutedEventArgs e)
         {
-            int index = txtText.GetCharacterIndexFromPoint(contextMenuPoint, true);
-            if (index < 0)
+            int localIndex = txtText.GetCharacterIndexFromPoint(contextMenuPoint, true);
+            int index = textBoxController.CaretIndex;
+            if (localIndex >= 0)
             {
-                index = textBoxController.CaretIndex;
+                txtText.Select(localIndex, 0);
+                index = textBoxController.ToGlobalIndex(localIndex);
             }
-            txtText.Select(index, 0);
             MakeBookMark(index);
         }
 
@@ -675,7 +678,7 @@ namespace GPSoft.Tools.ReaderMe.Views
         /// </summary>
         private void MakeBookMark(int index)
         {
-            if (null != CommonFunc.ActiveFile)
+            if (null != CommonFunc.ActiveFile && textBoxController.IsPositionReady)
             {
                 CommonFunc.ActiveFile.BookMark = index;
             }
@@ -725,7 +728,7 @@ namespace GPSoft.Tools.ReaderMe.Views
         /// </summary>
         private void ShowFindWindow()
         {
-            if (null != CommonFunc.ActiveFile || !string.IsNullOrEmpty(txtText.Text))
+            if (null != CommonFunc.ActiveFile || textBoxController.HasText)
             {
                 if (!string.IsNullOrEmpty(txtText.SelectedText))
                 {

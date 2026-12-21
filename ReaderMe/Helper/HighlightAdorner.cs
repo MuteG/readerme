@@ -19,6 +19,7 @@ namespace GPSoft.Tools.ReaderMe.Helper
         private readonly TextBox textBox;
         private List<int> matches = new List<int>();
         private int matchLength;
+        private int offset;
 
         private static Brush CreateBrush()
         {
@@ -33,7 +34,19 @@ namespace GPSoft.Tools.ReaderMe.Helper
             IsHitTestVisible = false;
             textBox.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((s, e) => InvalidateVisual()));
             textBox.SizeChanged += (s, e) => InvalidateVisual();
-            textBox.TextChanged += (s, e) => Clear();
+        }
+
+        /// <summary>
+        /// 获取或设置文本框内容在全文中的起始位置（匹配项使用全文索引）
+        /// </summary>
+        public int Offset
+        {
+            get { return offset; }
+            set
+            {
+                offset = value;
+                InvalidateVisual();
+            }
         }
 
         /// <summary>
@@ -47,7 +60,7 @@ namespace GPSoft.Tools.ReaderMe.Helper
         /// <summary>
         /// 设置要高亮的匹配项
         /// </summary>
-        /// <param name="starts">各匹配项的起始索引（升序）</param>
+        /// <param name="starts">各匹配项在全文中的起始索引（升序）</param>
         /// <param name="length">匹配文字的长度</param>
         public void SetMatches(List<int> starts, int length)
         {
@@ -80,8 +93,8 @@ namespace GPSoft.Tools.ReaderMe.Helper
             {
                 return;
             }
-            int visibleStart = textBox.GetCharacterIndexFromLineIndex(firstLine);
-            int visibleEnd = textBox.GetCharacterIndexFromLineIndex(lastLine) + textBox.GetLineLength(lastLine);
+            int visibleStart = textBox.GetCharacterIndexFromLineIndex(firstLine) + offset;
+            int visibleEnd = textBox.GetCharacterIndexFromLineIndex(lastLine) + textBox.GetLineLength(lastLine) + offset;
 
             ScrollViewer viewer = textBox.GetScrollViewer();
             if (viewer != null)
@@ -98,7 +111,7 @@ namespace GPSoft.Tools.ReaderMe.Helper
             }
             for (; index < matches.Count && matches[index] <= visibleEnd; index++)
             {
-                DrawMatch(drawingContext, matches[index]);
+                DrawMatch(drawingContext, matches[index] - offset);
             }
 
             if (viewer != null)
@@ -111,7 +124,7 @@ namespace GPSoft.Tools.ReaderMe.Helper
         {
             int end = Math.Min(start + matchLength, textBox.Text.Length);
             Rect current = Rect.Empty;
-            for (int i = start; i < end; i++)
+            for (int i = Math.Max(0, start); i < end; i++)
             {
                 Rect leading = textBox.GetRectFromCharacterIndex(i);
                 Rect trailing = textBox.GetRectFromCharacterIndex(i, true);
