@@ -57,6 +57,21 @@ namespace GPSoft.Tools.ReaderMe.Helper
         }
 
         /// <summary>
+        /// 获得第一个可见行（自动换行时为显示出来的一行）的末字符索引
+        /// </summary>
+        public static int GetFirstVisibleLineEndIndex(this TextBox textBox)
+        {
+            int line = textBox.GetFirstVisibleLineIndex();
+            if (line < 0)
+            {
+                return 0;
+            }
+            int start = Math.Max(0, textBox.GetCharacterIndexFromLineIndex(line));
+            int length = textBox.GetLineLength(line);
+            return Math.Max(start, start + length - 1);
+        }
+
+        /// <summary>
         /// 滚动文本，使指定字符所在的行显示在最上方
         /// </summary>
         /// <param name="textBox">文本框</param>
