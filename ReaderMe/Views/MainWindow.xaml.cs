@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using GPSoft.Tools.ReaderMe.Common;
 using GPSoft.Tools.ReaderMe.Controller;
 using GPSoft.Tools.ReaderMe.Helper;
@@ -23,6 +24,10 @@ namespace GPSoft.Tools.ReaderMe.Views
     {
         private readonly WindowStateController windowStateController;
         private readonly TextBoxController textBoxController;
+        private readonly ChapterController chapterController;
+        // 鼠标离开目录面板后延迟隐藏、停在左边缘时延迟显示
+        private readonly DispatcherTimer chapterHideTimer;
+        private readonly DispatcherTimer chapterShowTimer;
         private MiniWindow miniWindow;
         // 右键菜单弹出时的鼠标位置（用于“做书签”）
         private Point contextMenuPoint;
@@ -35,6 +40,28 @@ namespace GPSoft.Tools.ReaderMe.Views
             CommonFunc.TextController = textBoxController;
             textBoxController.LoadStateChanged += (s, e) => ShowStatusBarText();
 
+            // 目录
+            chapterController = new ChapterController(textBoxController, this);
+            textBoxController.LoadStateChanged += (s, e) => chapterController.OnLoadStateChanged();
+            chapterPanel.Controller = chapterController;
+            chapterController.ChaptersChanged += (s, e) => SelectCurrentChapter();
+            chapterPanel.JumpRequested += ChapterPanel_JumpRequested;
+            chapterPanel.AddRequested += (s, e) => AddChapterAtCaret();
+            chapterPanel.PinnedChanged += (s, e) => SetChapterPanelPinned(chapterPanel.IsPinned);
+            chapterPanel.WidthCommitted += (s, e) => CommonFunc.Config.ChapterPanelWidth = (int)chapterPanel.Width;
+            chapterPanel.SizeChanged += ChapterPanel_SizeChanged;
+            chapterHideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            chapterHideTimer.Tick += ChapterHideTimer_Tick;
+            chapterShowTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+            chapterShowTimer.Tick += (s, e) =>
+            {
+                chapterShowTimer.Stop();
+                if (chapterHotZone.IsMouseOver)
+                {
+                    ShowChapterPanel(false);
+                }
+            };
+
             // 窗口句柄在显示前即可创建：用于注册系统热键、设置透明度
             IntPtr handle = new WindowInteropHelper(this).EnsureHandle();
             CommonFunc.Init(handle);
@@ -45,6 +72,9 @@ namespace GPSoft.Tools.ReaderMe.Views
             windowStateController.LoadState();
             // 文本框属性设置
             textBoxController.LoadState();
+            // 目录面板
+            chapterPanel.Width = Math.Max(ChapterPanel.MinPanelWidth, Math.Min(ChapterPanel.MaxPanelWidth, CommonFunc.Config.ChapterPanelWidth));
+            ApplyChapterPanelPinned(CommonFunc.Config.ChapterPanelPinned);
         }
 
         #region 窗体事件
@@ -71,6 +101,7 @@ namespace GPSoft.Tools.ReaderMe.Views
             if (e.VerticalChange != 0)
             {
                 tsslWordCount.Text = textBoxController.WordCountText;
+                SelectCurrentChapter();
             }
         }
 
@@ -205,6 +236,14 @@ namespace GPSoft.Tools.ReaderMe.Views
                         MakeBookMark(textBoxController.CaretIndex);
                         e.Handled = true;
                         break;
+                    case Key.L:
+                        ToggleChapterPanel();
+                        e.Handled = true;
+                        break;
+                    case Key.K:
+                        AddChapterAtCaret();
+                        e.Handled = true;
+                        break;
                     case Key.S:
                         textBoxController.SaveFile();
                         e.Handled = true;
@@ -249,6 +288,11 @@ namespace GPSoft.Tools.ReaderMe.Views
                         break;
                     case Key.Escape:
                         e.Handled = true;
+                        if (IsChapterPanelFloating)
+                        {
+                            HideChapterPanel();
+                            break;
+                        }
                         if (MessageBox.Show(this, "您确定要退出程序？", "退出程序", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                         {
                             this.Close();
@@ -576,6 +620,52 @@ namespace GPSoft.Tools.ReaderMe.Views
 
         #endregion
 
+        #region 目录
+
+        // 主菜单“显示目录”
+        private void MenuShowChapters_Click(object sender, RoutedEventArgs e)
+        {
+            ShowChapterPanel(true);
+        }
+
+        // 主菜单“固定目录面板”
+        private void MenuPinChapters_Click(object sender, RoutedEventArgs e)
+        {
+            SetChapterPanelPinned(mnuItemPinChapters.IsChecked);
+        }
+
+        // 主菜单“自动抽取目录”
+        private void MenuExtractChapters_Click(object sender, RoutedEventArgs e)
+        {
+            chapterController.Extract();
+        }
+
+        // 主菜单“在当前位置添加章节”
+        private void MenuAddChapter_Click(object sender, RoutedEventArgs e)
+        {
+            AddChapterAtCaret();
+        }
+
+        // 主菜单“导入目录”
+        private void MenuImportChapters_Click(object sender, RoutedEventArgs e)
+        {
+            chapterController.Import();
+        }
+
+        // 主菜单“导出目录”
+        private void MenuExportChapters_Click(object sender, RoutedEventArgs e)
+        {
+            chapterController.Export();
+        }
+
+        // 主菜单“清空目录”
+        private void MenuClearChapters_Click(object sender, RoutedEventArgs e)
+        {
+            chapterController.Clear();
+        }
+
+        #endregion
+
         #region 选项
 
         // 主菜单“迷你模式”
@@ -654,10 +744,205 @@ namespace GPSoft.Tools.ReaderMe.Views
             MakeBookMark(index);
         }
 
+        // 右键菜单“在此处添加章节”：以右键点击的位置所在的行作为章节位置
+        private void MenuPopAddChapter_Click(object sender, RoutedEventArgs e)
+        {
+            int localIndex = txtText.GetCharacterIndexFromPoint(contextMenuPoint, true);
+            if (localIndex >= 0 && (txtText.SelectionLength == 0
+                || localIndex < txtText.SelectionStart || localIndex > txtText.SelectionStart + txtText.SelectionLength))
+            {
+                // 点击位置不在选中的文字上：以点击的行为准
+                txtText.Select(localIndex, 0);
+            }
+            AddChapterAtCaret();
+        }
+
         // 右键菜单“总在最上”
         private void MenuTopMost_Click(object sender, RoutedEventArgs e)
         {
             this.Topmost = menuItemTopMost.IsChecked;
+        }
+
+        #endregion
+
+        #region 目录面板
+
+        /// <summary>
+        /// 获取目录面板是否以浮动（自动隐藏）方式显示中
+        /// </summary>
+        private bool IsChapterPanelFloating
+        {
+            get { return !chapterPanel.IsPinned && chapterPanel.Visibility == Visibility.Visible; }
+        }
+
+        private void ChapterHotZone_MouseEnter(object sender, MouseEventArgs e)
+        {
+            chapterShowTimer.Stop();
+            chapterShowTimer.Start();
+        }
+
+        private void ChapterPanel_MouseEnter(object sender, MouseEventArgs e)
+        {
+            chapterHideTimer.Stop();
+        }
+
+        private void ChapterPanel_MouseLeave(object sender, MouseEventArgs e)
+        {
+            if (IsChapterPanelFloating)
+            {
+                chapterHideTimer.Start();
+            }
+        }
+
+        private void ChapterHideTimer_Tick(object sender, EventArgs e)
+        {
+            // 弹出对话框、菜单期间或鼠标回到面板上时不隐藏
+            if (!IsChapterPanelFloating)
+            {
+                chapterHideTimer.Stop();
+                return;
+            }
+            if (!this.IsActive || chapterPanel.IsMouseOver || chapterPanel.IsMenuOpen)
+            {
+                return;
+            }
+            HideChapterPanel();
+        }
+
+        // 点击正文时收起浮动的目录面板
+        private void TextBox_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (IsChapterPanelFloating)
+            {
+                HideChapterPanel();
+            }
+        }
+
+        private void ChapterPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (chapterPanel.IsPinned)
+            {
+                colChapters.Width = new GridLength(chapterPanel.ActualWidth);
+            }
+        }
+
+        private void ChapterPanel_JumpRequested(object sender, int position)
+        {
+            textBoxController.MoveTo(position);
+            if (!chapterPanel.IsPinned)
+            {
+                HideChapterPanel();
+            }
+            txtText.Focus();
+        }
+
+        /// <summary>
+        /// 显示目录面板
+        /// </summary>
+        /// <param name="focus">是否让目录列表获得焦点（用键盘打开时）</param>
+        private void ShowChapterPanel(bool focus)
+        {
+            if (chapterPanel.Visibility != Visibility.Visible)
+            {
+                // 浮动显示时不超过阅读区域的宽度
+                chapterPanel.MaxWidth = chapterPanel.IsPinned ? double.PositiveInfinity
+                    : Math.Max(ChapterPanel.MinPanelWidth, gridContent.ActualWidth - 20);
+                chapterPanel.Visibility = Visibility.Visible;
+                SelectCurrentChapter();
+            }
+            if (focus)
+            {
+                chapterPanel.Dispatcher.BeginInvoke(new Action(chapterPanel.FocusList), DispatcherPriority.Input);
+            }
+        }
+
+        /// <summary>
+        /// 隐藏浮动的目录面板
+        /// </summary>
+        private void HideChapterPanel()
+        {
+            chapterHideTimer.Stop();
+            if (chapterPanel.IsPinned || chapterPanel.Visibility != Visibility.Visible)
+            {
+                return;
+            }
+            bool hadFocus = chapterPanel.IsKeyboardFocusWithin;
+            chapterPanel.Visibility = Visibility.Collapsed;
+            if (hadFocus)
+            {
+                txtText.Focus();
+            }
+        }
+
+        private void ToggleChapterPanel()
+        {
+            if (IsChapterPanelFloating)
+            {
+                HideChapterPanel();
+            }
+            else
+            {
+                ShowChapterPanel(true);
+            }
+        }
+
+        /// <summary>
+        /// 固定或取消固定目录面板，并保存设置
+        /// </summary>
+        private void SetChapterPanelPinned(bool pinned)
+        {
+            ApplyChapterPanelPinned(pinned);
+            CommonFunc.Config.ChapterPanelPinned = pinned;
+            if (!pinned)
+            {
+                HideChapterPanel();
+            }
+        }
+
+        private void ApplyChapterPanelPinned(bool pinned)
+        {
+            chapterPanel.IsPinned = pinned;
+            mnuItemPinChapters.IsChecked = pinned;
+            if (pinned)
+            {
+                // 固定：占据左侧一列，与正文并排
+                chapterPanel.MaxWidth = double.PositiveInfinity;
+                Grid.SetColumnSpan(chapterPanel, 1);
+                colChapters.Width = new GridLength(chapterPanel.Width);
+                chapterHotZone.Visibility = Visibility.Collapsed;
+                chapterPanel.Visibility = Visibility.Visible;
+                SelectCurrentChapter();
+            }
+            else
+            {
+                // 浮动：覆盖在正文上，鼠标移到左边缘时显示
+                Grid.SetColumnSpan(chapterPanel, 2);
+                colChapters.Width = new GridLength(0);
+                chapterHotZone.Visibility = Visibility.Visible;
+            }
+        }
+
+        /// <summary>
+        /// 在目录中选中正在阅读的章节
+        /// </summary>
+        private void SelectCurrentChapter()
+        {
+            if (chapterPanel.Visibility == Visibility.Visible && textBoxController.IsPositionReady)
+            {
+                chapterPanel.SelectChapterAt(textBoxController.ToGlobalIndex(txtText.GetFirstVisibleCharIndex()));
+            }
+        }
+
+        /// <summary>
+        /// 在光标所在的行添加章节（有选中的文字时以其为默认标题）
+        /// </summary>
+        private void AddChapterAtCaret()
+        {
+            if (!textBoxController.IsPositionReady)
+            {
+                return;
+            }
+            chapterController.AddAt(textBoxController.CaretIndex, txtText.SelectedText);
         }
 
         #endregion

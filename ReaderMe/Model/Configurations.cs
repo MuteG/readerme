@@ -34,6 +34,10 @@ namespace GPSoft.Tools.ReaderMe.Model
         public bool ReadOnly { get; set; } = true;
         /// <summary>阅读窗口背景色（ARGB），默认白色</summary>
         public int BackColor { get; set; } = unchecked((int)0xFFFFFFFF);
+        /// <summary>目录面板是否固定显示</summary>
+        public bool ChapterPanelPinned { get; set; }
+        /// <summary>目录面板宽度</summary>
+        public int ChapterPanelWidth { get; set; } = 200;
         public List<FileInformation> Files { get; set; } = new List<FileInformation>();
     }
 
@@ -122,6 +126,24 @@ namespace GPSoft.Tools.ReaderMe.Model
         {
             get { return m_Data.BackColor; }
             set { m_Data.BackColor = value; Save(); }
+        }
+
+        /// <summary>
+        /// 获取或者设置目录面板是否固定显示
+        /// </summary>
+        public bool ChapterPanelPinned
+        {
+            get { return m_Data.ChapterPanelPinned; }
+            set { m_Data.ChapterPanelPinned = value; Save(); }
+        }
+
+        /// <summary>
+        /// 获取或者设置目录面板宽度
+        /// </summary>
+        public int ChapterPanelWidth
+        {
+            get { return m_Data.ChapterPanelWidth; }
+            set { m_Data.ChapterPanelWidth = value; Save(); }
         }
 
         /// <summary>
