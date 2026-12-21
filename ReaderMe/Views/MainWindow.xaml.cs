@@ -43,6 +43,7 @@ namespace GPSoft.Tools.ReaderMe.Views
             // 目录
             chapterController = new ChapterController(textBoxController, this);
             textBoxController.LoadStateChanged += (s, e) => chapterController.OnLoadStateChanged();
+            textBoxController.SectionChanged += (s, e) => ShowChapterTitle();
             chapterPanel.Controller = chapterController;
             chapterController.ChaptersChanged += (s, e) => SelectCurrentChapter();
             chapterPanel.JumpRequested += ChapterPanel_JumpRequested;
@@ -244,6 +245,14 @@ namespace GPSoft.Tools.ReaderMe.Views
                         AddChapterAtCaret();
                         e.Handled = true;
                         break;
+                    case Key.PageDown:
+                        textBoxController.NextSection();
+                        e.Handled = true;
+                        break;
+                    case Key.PageUp:
+                        textBoxController.PreviousSection(false);
+                        e.Handled = true;
+                        break;
                     case Key.S:
                         textBoxController.SaveFile();
                         e.Handled = true;
@@ -301,11 +310,7 @@ namespace GPSoft.Tools.ReaderMe.Views
                     case Key.Space:
                         if (txtText.IsReadOnly)
                         {
-                            ScrollViewer viewer = txtText.GetScrollViewer();
-                            if (viewer != null)
-                            {
-                                viewer.PageDown();
-                            }
+                            textBoxController.PageDown();
                             e.Handled = true;
                         }
                         break;
@@ -360,7 +365,7 @@ namespace GPSoft.Tools.ReaderMe.Views
                 }
                 else
                 {
-                    txtText.ScrollLines(-Math.Max(1, CommonFunc.Config.NormalAutoScrollRows));
+                    textBoxController.ScrollLines(-Math.Max(1, CommonFunc.Config.NormalAutoScrollRows));
                 }
             }
             else if (CommonFunc.IsHotKey(hotKeyID, Constants.HASH_KEY_HOT_KEY_DOWN))
@@ -371,7 +376,7 @@ namespace GPSoft.Tools.ReaderMe.Views
                 }
                 else
                 {
-                    txtText.ScrollLines(Math.Max(1, CommonFunc.Config.NormalAutoScrollRows));
+                    textBoxController.ScrollLines(Math.Max(1, CommonFunc.Config.NormalAutoScrollRows));
                 }
             }
             else if (CommonFunc.IsHotKey(hotKeyID, Constants.HASH_KEY_HOT_KEY_LEFT))
@@ -407,7 +412,7 @@ namespace GPSoft.Tools.ReaderMe.Views
             }
             else
             {
-                txtText.ScrollLines(Math.Max(1, CommonFunc.Config.NormalAutoScrollRows));
+                textBoxController.ScrollLines(Math.Max(1, CommonFunc.Config.NormalAutoScrollRows));
             }
         }
 
@@ -637,6 +642,26 @@ namespace GPSoft.Tools.ReaderMe.Views
         private void MenuChapters_SubmenuOpened(object sender, RoutedEventArgs e)
         {
             mnuItemInlineTitles.IsChecked = CommonFunc.Config.ChapterInlineTitles;
+            mnuItemChapterMode.IsChecked = CommonFunc.Config.ChapterReadingMode;
+        }
+
+        // 主菜单“按章节显示”
+        private void MenuChapterMode_Click(object sender, RoutedEventArgs e)
+        {
+            CommonFunc.Config.ChapterReadingMode = mnuItemChapterMode.IsChecked;
+            chapterController.ApplySections();
+        }
+
+        // 主菜单“上一章”
+        private void MenuPreviousChapter_Click(object sender, RoutedEventArgs e)
+        {
+            textBoxController.PreviousSection(false);
+        }
+
+        // 主菜单“下一章”
+        private void MenuNextChapter_Click(object sender, RoutedEventArgs e)
+        {
+            textBoxController.NextSection();
         }
 
         // 主菜单“识别行内标题”
@@ -944,6 +969,17 @@ namespace GPSoft.Tools.ReaderMe.Views
                 // 当前章节就是这个标题，所以用第一个可见行的行尾而不是行首来判断
                 chapterPanel.SelectChapterAt(textBoxController.ToGlobalIndex(txtText.GetFirstVisibleLineEndIndex()));
             }
+        }
+
+        /// <summary>
+        /// 在状态栏显示正在阅读的章节名（按章节显示时）
+        /// </summary>
+        private void ShowChapterTitle()
+        {
+            TextSection section = textBoxController.CurrentSection;
+            tsslChapter.Text = section?.Title ?? string.Empty;
+            tsslChapter.ToolTip = section?.Title;
+            sepChapter.Visibility = section != null ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>

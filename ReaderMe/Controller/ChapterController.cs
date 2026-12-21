@@ -93,6 +93,11 @@ namespace GPSoft.Tools.ReaderMe.Controller
                 pendingExtract = false;
                 StartExtract(false);
             }
+            else if (!textController.IsLoading)
+            {
+                // 文件加载完成（或重新读入）后按章节显示
+                ApplySections();
+            }
         }
 
         private void SetBook(FileInformation file)
@@ -465,8 +470,145 @@ namespace GPSoft.Tools.ReaderMe.Controller
         private void NotifyChanged()
         {
             UpdateStatus();
+            ApplySections();
             ChaptersChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        #region 按章节显示
+
+        /// <summary>
+        /// 按当前的章节信息与“按章节显示”设置，设置阅读区域显示的范围。
+        /// 没有章节信息（或关闭了按章节显示、文件仍在加载）时全部显示
+        /// </summary>
+        public void ApplySections()
+        {
+            if (book == null || chapters.Count == 0 || textController.IsLoading || !CommonFunc.Config.ChapterReadingMode)
+            {
+                textController.SetSections(null);
+                return;
+            }
+            textController.SetSections(BuildSections(textController.GetText(), chapters));
+        }
+
+        /// <summary>
+        /// 计算各章节的正文范围：从标题之后到下一个章节标题之前；
+        /// 第一个章节之前有文字时作为“卷首”
+        /// </summary>
+        public static List<TextSection> BuildSections(string text, IReadOnlyList<Chapter> chapters)
+        {
+            List<TextSection> result = new List<TextSection>(chapters.Count + 1);
+            int length = text.Length;
+            if (chapters.Count > 0 && Math.Min(chapters[0].Position, length) > 0
+                && HasVisibleText(text, 0, Math.Min(chapters[0].Position, length)))
+            {
+                result.Add(new TextSection { TitleStart = 0, Start = 0, End = Math.Min(chapters[0].Position, length), Title = "卷首" });
+            }
+            // 上级章节的标题，用于显示“第一卷 › 第一章”
+            List<Chapter> path = new List<Chapter>();
+            for (int i = 0; i < chapters.Count; i++)
+            {
+                Chapter chapter = chapters[i];
+                while (path.Count > 0 && path[path.Count - 1].Level >= chapter.Level)
+                {
+                    path.RemoveAt(path.Count - 1);
+                }
+                path.Add(chapter);
+
+                int titleStart = Math.Min(Math.Max(0, chapter.Position), length);
+                int end = i + 1 < chapters.Count ? Math.Min(Math.Max(chapters[i + 1].Position, titleStart), length) : length;
+                int start = Math.Min(FindTitleEnd(text, chapter), end);
+                List<string> titles = new List<string>(path.Count);
+                foreach (Chapter c in path)
+                {
+                    titles.Add(c.Title);
+                }
+                result.Add(new TextSection
+                {
+                    TitleStart = titleStart,
+                    Start = start,
+                    End = end,
+                    Title = string.Join(" › ", titles),
+                    IsEmpty = !HasVisibleText(text, start, end),
+                });
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 找到章节标题在正文中的结束位置（标题独占一行时为下一行的行首）。
+        /// 文中的文字与标题对不上（如手动改过标题）时，标题行不长就隐藏整行，否则不隐藏
+        /// </summary>
+        private static int FindTitleEnd(string text, Chapter chapter)
+        {
+            int length = text.Length;
+            int i = Math.Min(Math.Max(0, chapter.Position), length);
+            int position = i;
+            string title = chapter.Title ?? string.Empty;
+            while (i < length && IsBlank(text[i]))
+            {
+                i++;
+            }
+            int j = 0;
+            bool matched = true;
+            while (j < title.Length)
+            {
+                if (IsBlank(title[j]))
+                {
+                    j++;
+                    continue;
+                }
+                while (i < length && IsBlank(text[i]))
+                {
+                    i++;
+                }
+                if (i >= length || text[i] != title[j])
+                {
+                    matched = false;
+                    break;
+                }
+                i++;
+                j++;
+            }
+            if (!matched)
+            {
+                int lineEnd = text.IndexOf('\n', position);
+                if (lineEnd < 0)
+                {
+                    lineEnd = length;
+                }
+                return lineEnd - position <= ChapterExtractor.MaxTitleLength ? Math.Min(length, lineEnd + 1) : position;
+            }
+            // 标题后面的分隔符、空白，以及行尾的换行
+            while (i < length && (IsBlank(text[i]) || ":：、.．·-—".IndexOf(text[i]) >= 0))
+            {
+                i++;
+            }
+            if (i < length && text[i] == '\n')
+            {
+                i++;
+            }
+            return i;
+        }
+
+        private static bool HasVisibleText(string text, int start, int end)
+        {
+            for (int i = start; i < end; i++)
+            {
+                char c = text[i];
+                if (c != '\n' && !IsBlank(c))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsBlank(char c)
+        {
+            return c == ' ' || c == '\t' || c == '\u3000' || c == '\r' || c == '\u00A0';
+        }
+
+        #endregion
 
         private void UpdateStatus()
         {

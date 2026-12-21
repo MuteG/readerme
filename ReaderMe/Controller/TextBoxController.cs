@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using GPSoft.Tools.ReaderMe.Common;
@@ -61,16 +62,27 @@ namespace GPSoft.Tools.ReaderMe.Controller
         private bool initialShown;
         private int pendingIndex;
 
+        // 按章节显示：各章节的正文范围（null 表示全部显示），以及正在显示的章节
+        private List<TextSection> sections;
+        private TextSection currentSection;
+
         /// <summary>
         /// 加载状态改变（开始加载、首屏显示、加载完成）时发生
         /// </summary>
         public event EventHandler LoadStateChanged;
+
+        /// <summary>
+        /// 正在显示的章节改变时发生（按章节显示时）
+        /// </summary>
+        public event EventHandler SectionChanged;
 
         public TextBoxController(TextBox textBox, Window owner)
         {
             this.textBox = textBox;
             this.owner = owner;
             textBox.TextChanged += TextBox_TextChanged;
+            textBox.PreviewMouseWheel += TextBox_PreviewMouseWheel;
+            textBox.PreviewKeyDown += TextBox_PreviewKeyDown;
             textBox.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(TextBox_ScrollChanged));
         }
 
@@ -98,6 +110,33 @@ namespace GPSoft.Tools.ReaderMe.Controller
         public int CaretIndex
         {
             get { return windowStart + textBox.SelectionStart; }
+        }
+
+        /// <summary>
+        /// 获取正在显示的章节（全部显示时为 null）
+        /// </summary>
+        public TextSection CurrentSection
+        {
+            get { return currentSection; }
+        }
+
+        /// <summary>
+        /// 获取是否按章节显示
+        /// </summary>
+        public bool IsSectioned
+        {
+            get { return sections != null; }
+        }
+
+        // 文本框可以显示的范围：按章节显示时为当前章节的正文，否则为全文
+        private int RangeStart
+        {
+            get { return currentSection != null ? currentSection.Start : 0; }
+        }
+
+        private int RangeEnd
+        {
+            get { return currentSection != null ? currentSection.End : document.Length; }
         }
 
         /// <summary>
@@ -383,6 +422,13 @@ namespace GPSoft.Tools.ReaderMe.Controller
             loadCancellation = new CancellationTokenSource();
             document = newDocument;
             initialShown = newDocument.IsComplete;
+            bool hadSections = sections != null;
+            sections = null;
+            currentSection = null;
+            if (hadSections)
+            {
+                SectionChanged?.Invoke(this, EventArgs.Empty);
+            }
             windowStart = 0;
             windowEnd = 0;
             windowDirty = false;
@@ -493,9 +539,22 @@ namespace GPSoft.Tools.ReaderMe.Controller
             {
                 return;
             }
+            int delta = textBox.Text.Length - (windowEnd - windowStart);
             document.Replace(windowStart, windowEnd - windowStart, textBox.Text);
             windowEnd = windowStart + textBox.Text.Length;
             windowDirty = false;
+            if (delta != 0 && sections != null && currentSection != null)
+            {
+                // 编辑后当前章节变长或变短，后面的章节随之移动
+                currentSection.End += delta;
+                int index = sections.IndexOf(currentSection);
+                for (int i = index + 1; i < sections.Count; i++)
+                {
+                    sections[i].TitleStart += delta;
+                    sections[i].Start += delta;
+                    sections[i].End += delta;
+                }
+            }
         }
 
         /// <summary>
@@ -566,14 +625,13 @@ namespace GPSoft.Tools.ReaderMe.Controller
             {
                 return;
             }
-            int length = document.Length;
             bool nearBottom = viewer.VerticalOffset + viewer.ViewportHeight * 3 >= viewer.ExtentHeight;
             bool nearTop = viewer.VerticalOffset <= viewer.ViewportHeight * 2;
-            if (nearBottom && windowEnd < length)
+            if (nearBottom && windowEnd < RangeEnd)
             {
                 ExtendEnd();
             }
-            else if (nearTop && windowStart > 0)
+            else if (nearTop && windowStart > RangeStart)
             {
                 ExtendStart();
             }
@@ -585,9 +643,9 @@ namespace GPSoft.Tools.ReaderMe.Controller
             int top = windowStart + textBox.GetFirstVisibleCharIndex();
             int selectionStart = CaretIndex;
             int selectionLength = textBox.SelectionLength;
-            int length = document.Length;
+            int length = RangeEnd;
 
-            int end = document.LineStartAtOrAfter(Math.Min(length, windowEnd + ExtendSize), AlignScan);
+            int end = Math.Min(length, document.LineStartAtOrAfter(Math.Min(length, windowEnd + ExtendSize), AlignScan));
             if (end <= windowEnd)
             {
                 end = length;
@@ -595,7 +653,7 @@ namespace GPSoft.Tools.ReaderMe.Controller
             int start = windowStart;
             if (end - start > MaxWindowSize)
             {
-                start = document.LineStartAtOrAfter(end - MaxWindowSize, AlignScan);
+                start = Math.Max(RangeStart, document.LineStartAtOrAfter(end - MaxWindowSize, AlignScan));
                 start = Math.Min(start, document.LineStartAtOrBefore(top, AlignScan));
             }
             SetWindow(start, end, top, selectionStart, selectionLength);
@@ -608,15 +666,15 @@ namespace GPSoft.Tools.ReaderMe.Controller
             int selectionStart = CaretIndex;
             int selectionLength = textBox.SelectionLength;
 
-            int start = document.LineStartAtOrBefore(Math.Max(0, windowStart - ExtendSize), AlignScan);
+            int start = Math.Max(RangeStart, document.LineStartAtOrBefore(Math.Max(RangeStart, windowStart - ExtendSize), AlignScan));
             if (start >= windowStart)
             {
-                start = 0;
+                start = RangeStart;
             }
             int end = windowEnd;
             if (end - start > MaxWindowSize)
             {
-                end = document.LineStartAtOrAfter(start + MaxWindowSize, AlignScan);
+                end = Math.Min(RangeEnd, document.LineStartAtOrAfter(start + MaxWindowSize, AlignScan));
                 end = Math.Max(end, Math.Min(windowEnd, top + ExtendSize));
             }
             SetWindow(start, end, top, selectionStart, selectionLength);
@@ -635,18 +693,296 @@ namespace GPSoft.Tools.ReaderMe.Controller
                 return;
             }
             SyncBack();
-            int length = document.Length;
-            index = Math.Max(0, Math.Min(index, length));
-            if (index >= windowStart && index + selectionLength <= windowEnd)
+            index = Math.Max(0, Math.Min(index, document.Length));
+            bool sectionChanged = SelectSection(index);
+            if (index < RangeStart || index > RangeEnd)
+            {
+                // 位置在被隐藏的标题里：移到正文开头
+                index = Math.Max(RangeStart, Math.Min(index, RangeEnd));
+                selectionLength = 0;
+            }
+            selectionLength = Math.Min(selectionLength, RangeEnd - index);
+            if (!sectionChanged && index >= windowStart && index + selectionLength <= windowEnd)
             {
                 textBox.Select(index - windowStart, selectionLength);
                 textBox.ScrollCharToTop(index - windowStart);
                 return;
             }
-            int start = Math.Max(0, index - InitialBefore);
-            start = document.LineStartAtOrAfter(start, index - start);
-            int end = document.LineStartAtOrAfter(Math.Min(length, index + selectionLength + ExtendSize), AlignScan);
-            SetWindow(start, end, index, index, selectionLength);
+            ShowWindowAt(index, index, selectionLength);
+        }
+
+        /// <summary>
+        /// 以 top 为最上方的位置，重新生成文本框的内容（限制在当前显示范围内）
+        /// </summary>
+        private void ShowWindowAt(int top, int selectionStart, int selectionLength)
+        {
+            int lo = RangeStart;
+            int hi = RangeEnd;
+            top = Math.Max(lo, Math.Min(top, hi));
+            int start = Math.Max(lo, top - InitialBefore);
+            start = Math.Max(lo, document.LineStartAtOrAfter(start, top - start));
+            int end = Math.Min(hi, document.LineStartAtOrAfter(Math.Min(hi, top + selectionLength + ExtendSize), AlignScan));
+            end = Math.Max(end, Math.Min(hi, top));
+            SetWindow(start, end, top, selectionStart, selectionLength);
+        }
+
+        #endregion
+
+        #region 按章节显示
+
+        /// <summary>
+        /// 设置各章节的正文范围，按章节显示（null 或空列表时全部显示）。保持当前阅读位置
+        /// </summary>
+        public void SetSections(List<TextSection> list)
+        {
+            if (IsLoading)
+            {
+                list = null;
+            }
+            if (list != null && list.Count == 0)
+            {
+                list = null;
+            }
+            if (list == null && sections == null)
+            {
+                return;
+            }
+            if (!initialShown)
+            {
+                sections = list;
+                currentSection = null;
+                SectionChanged?.Invoke(this, EventArgs.Empty);
+                return;
+            }
+            SyncBack();
+            int top = windowStart + textBox.GetFirstVisibleCharIndex();
+            int selectionStart = CaretIndex;
+            int selectionLength = textBox.SelectionLength;
+            sections = list;
+            currentSection = null;
+            SelectSection(top);
+            if (top < RangeStart || top > RangeEnd)
+            {
+                top = Math.Max(RangeStart, Math.Min(top, RangeEnd));
+            }
+            if (selectionStart < RangeStart || selectionStart + selectionLength > RangeEnd)
+            {
+                selectionStart = top;
+                selectionLength = 0;
+            }
+            ShowWindowAt(top, selectionStart, selectionLength);
+        }
+
+        /// <summary>
+        /// 选择包含指定位置的章节作为当前章节（空章节时选后面第一个有正文的章节）
+        /// </summary>
+        /// <returns>当前章节是否改变</returns>
+        private bool SelectSection(int index)
+        {
+            TextSection section = null;
+            if (sections != null)
+            {
+                int i = FindSectionIndex(index);
+                int found = NextNonEmpty(i, 1);
+                if (found < 0)
+                {
+                    found = NextNonEmpty(i, -1);
+                }
+                section = found >= 0 ? sections[found] : sections[i];
+            }
+            if (ReferenceEquals(section, currentSection))
+            {
+                return false;
+            }
+            currentSection = section;
+            SectionChanged?.Invoke(this, EventArgs.Empty);
+            return true;
+        }
+
+        // 最后一个标题位置不大于 index 的章节（都大于时为第一个章节）
+        private int FindSectionIndex(int index)
+        {
+            int low = 0;
+            int high = sections.Count - 1;
+            int result = 0;
+            while (low <= high)
+            {
+                int mid = (low + high) / 2;
+                if (sections[mid].TitleStart <= index)
+                {
+                    result = mid;
+                    low = mid + 1;
+                }
+                else
+                {
+                    high = mid - 1;
+                }
+            }
+            return result;
+        }
+
+        // 从 from（含）开始按 direction 方向找第一个有正文的章节
+        private int NextNonEmpty(int from, int direction)
+        {
+            for (int i = from; i >= 0 && i < sections.Count; i += direction)
+            {
+                if (!sections[i].IsEmpty)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// 显示下一章（从开头）
+        /// </summary>
+        /// <returns>有下一章时为 true</returns>
+        public bool NextSection()
+        {
+            if (sections == null || currentSection == null || !initialShown)
+            {
+                return false;
+            }
+            int next = NextNonEmpty(sections.IndexOf(currentSection) + 1, 1);
+            if (next < 0)
+            {
+                return false;
+            }
+            MoveTo(sections[next].Start);
+            return true;
+        }
+
+        /// <summary>
+        /// 显示上一章
+        /// </summary>
+        /// <param name="atEnd">true 时显示上一章的末尾（向上翻页时），否则显示开头</param>
+        /// <returns>有上一章时为 true</returns>
+        public bool PreviousSection(bool atEnd)
+        {
+            if (sections == null || currentSection == null || !initialShown)
+            {
+                return false;
+            }
+            int previous = NextNonEmpty(sections.IndexOf(currentSection) - 1, -1);
+            if (previous < 0)
+            {
+                return false;
+            }
+            TextSection section = sections[previous];
+            if (!atEnd)
+            {
+                MoveTo(section.Start);
+                return true;
+            }
+            SyncBack();
+            currentSection = section;
+            SectionChanged?.Invoke(this, EventArgs.Empty);
+            int start = Math.Max(section.Start, document.LineStartAtOrBefore(Math.Max(section.Start, section.End - ExtendSize), AlignScan));
+            SetWindow(start, section.End, section.End, section.End, 0);
+            ScrollViewer viewer = textBox.GetScrollViewer();
+            if (viewer != null)
+            {
+                updatingText = true;
+                try
+                {
+                    viewer.ScrollToEnd();
+                    textBox.UpdateLayout();
+                }
+                finally
+                {
+                    updatingText = false;
+                }
+            }
+            return true;
+        }
+
+        // 已显示到当前章节的末尾
+        private bool IsAtSectionBottom()
+        {
+            ScrollViewer viewer = textBox.GetScrollViewer();
+            return currentSection != null && viewer != null && windowEnd >= RangeEnd
+                && viewer.VerticalOffset >= viewer.ScrollableHeight - 0.5;
+        }
+
+        // 已显示到当前章节的开头
+        private bool IsAtSectionTop()
+        {
+            ScrollViewer viewer = textBox.GetScrollViewer();
+            return currentSection != null && viewer != null && windowStart <= RangeStart
+                && viewer.VerticalOffset <= 0.5;
+        }
+
+        /// <summary>
+        /// 滚动若干行；按章节显示时，在章末继续向下滚动会翻到下一章，在章首向上会翻到上一章
+        /// </summary>
+        public void ScrollLines(int rows)
+        {
+            if (rows > 0 && IsAtSectionBottom() && NextSection())
+            {
+                return;
+            }
+            if (rows < 0 && IsAtSectionTop() && PreviousSection(true))
+            {
+                return;
+            }
+            textBox.ScrollLines(rows);
+        }
+
+        /// <summary>
+        /// 向下翻一页（到章末时翻到下一章）
+        /// </summary>
+        public void PageDown()
+        {
+            if (IsAtSectionBottom() && NextSection())
+            {
+                return;
+            }
+            textBox.GetScrollViewer()?.PageDown();
+        }
+
+        /// <summary>
+        /// 向上翻一页（到章首时翻到上一章的末尾）
+        /// </summary>
+        public void PageUp()
+        {
+            if (IsAtSectionTop() && PreviousSection(true))
+            {
+                return;
+            }
+            textBox.GetScrollViewer()?.PageUp();
+        }
+
+        private void TextBox_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (Keyboard.Modifiers != ModifierKeys.None)
+            {
+                return;
+            }
+            if (e.Delta < 0 && IsAtSectionBottom() && NextSection())
+            {
+                e.Handled = true;
+            }
+            else if (e.Delta > 0 && IsAtSectionTop() && PreviousSection(true))
+            {
+                e.Handled = true;
+            }
+        }
+
+        private void TextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (Keyboard.Modifiers != ModifierKeys.None)
+            {
+                return;
+            }
+            if (e.Key == Key.PageDown && IsAtSectionBottom() && NextSection())
+            {
+                e.Handled = true;
+            }
+            else if (e.Key == Key.PageUp && IsAtSectionTop() && PreviousSection(true))
+            {
+                e.Handled = true;
+            }
         }
 
         /// <summary>

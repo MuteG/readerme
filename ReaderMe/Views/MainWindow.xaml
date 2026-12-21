@@ -43,6 +43,9 @@
             </MenuItem>
             <MenuItem Header="目录" SubmenuOpened="MenuChapters_SubmenuOpened">
                 <MenuItem Header="显示目录" InputGestureText="Ctrl+L" Click="MenuShowChapters_Click" />
+                <MenuItem x:Name="mnuItemChapterMode" Header="按章节显示" IsCheckable="True" Click="MenuChapterMode_Click" />
+                <MenuItem Header="上一章" InputGestureText="Ctrl+PageUp" Click="MenuPreviousChapter_Click" />
+                <MenuItem Header="下一章" InputGestureText="Ctrl+PageDown" Click="MenuNextChapter_Click" />
                 <MenuItem x:Name="mnuItemPinChapters" Header="固定目录面板" IsCheckable="True" Click="MenuPinChapters_Click" />
                 <Separator />
                 <MenuItem Header="自动抽取目录" Click="MenuExtractChapters_Click" />
@@ -71,6 +74,10 @@
             </StatusBarItem>
             <StatusBarItem>
                 <TextBlock x:Name="tsslWordCount" Text="0" />
+            </StatusBarItem>
+            <Separator x:Name="sepChapter" Visibility="Collapsed" />
+            <StatusBarItem>
+                <TextBlock x:Name="tsslChapter" TextTrimming="CharacterEllipsis" />
             </StatusBarItem>
         </StatusBar>
         <!-- 阅读区域：左侧为自动隐藏的目录面板 -->

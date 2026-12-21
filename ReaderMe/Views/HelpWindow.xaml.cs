@@ -18,6 +18,8 @@ namespace GPSoft.Tools.ReaderMe.Views
             new KeyValuePair<string, string>("Ctrl + M", "在当前光标位置做书签"),
             new KeyValuePair<string, string>("Ctrl + L", "显示/隐藏目录"),
             new KeyValuePair<string, string>("Ctrl + K", "在光标所在行添加章节"),
+            new KeyValuePair<string, string>("Ctrl + PageDown", "下一章"),
+            new KeyValuePair<string, string>("Ctrl + PageUp", "上一章"),
             new KeyValuePair<string, string>("Alt + 1", "隐藏窗体"),
             new KeyValuePair<string, string>("Alt + 2", "显示窗体"),
             new KeyValuePair<string, string>("Alt + ↑", "文本定位到上一行"),
