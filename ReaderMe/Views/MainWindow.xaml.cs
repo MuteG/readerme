@@ -634,6 +634,17 @@ namespace GPSoft.Tools.ReaderMe.Views
             SetChapterPanelPinned(mnuItemPinChapters.IsChecked);
         }
 
+        private void MenuChapters_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            mnuItemInlineTitles.IsChecked = CommonFunc.Config.ChapterInlineTitles;
+        }
+
+        // 主菜单“识别行内标题”
+        private void MenuInlineTitles_Click(object sender, RoutedEventArgs e)
+        {
+            CommonFunc.Config.ChapterInlineTitles = mnuItemInlineTitles.IsChecked;
+        }
+
         // 主菜单“自动抽取目录”
         private void MenuExtractChapters_Click(object sender, RoutedEventArgs e)
         {
