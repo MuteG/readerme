@@ -13,6 +13,8 @@ dotnet build ReaderMe.sln -c Release
 
 发布：双击根目录的 `publish.cmd`，会在根目录的 `publish` 文件夹生成单个 `ReaderMe.exe`（不自带运行时，运行的电脑需要安装 [.NET 10 桌面运行时](https://dotnet.microsoft.com/download/dotnet/10.0)）。WPF 不支持 Native AOT，所以用的是单文件 + ReadyToRun 预编译。
 
+自动发布：修改 `ReaderMe/Properties/AssemblyInfo.cs` 中的版本号并在 `ReaderMe/Resources/ReleaseHistory.txt` 写好发布履历，合并到 main 后打上同名 Tag 并推送（如 `git tag v2.1.0 && git push origin v2.1.0`），GitHub Actions 会自动编译单文件 exe，创建 Release 并附上 `ReaderMe.exe` 和 zip 包，说明取自发布履历中该版本的记录。Tag 与程序版本号不一致时发布会失败。
+
 也可以用 Visual Studio 2026 打开 `ReaderMe.sln`。程序仅能在 Windows 上运行。
 
 ## 配置文件
