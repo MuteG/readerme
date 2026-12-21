@@ -612,6 +612,9 @@ namespace GPSoft.Tools.ReaderMe.Views
                 WindowHelper.SetOpacity(this, CommonFunc.Config.Opacity);
                 CommonFunc.Timer.Interval = TimeSpan.FromSeconds(Math.Max(1, CommonFunc.Config.NormalAutoScrollInterval));
                 txtText.Background = new SolidColorBrush(WindowHelper.ToColor(CommonFunc.Config.BackColor));
+                int caret = txtText.GetFirstVisibleCharIndex();
+                textBoxController.ApplyFont();
+                txtText.ScrollCharToTop(caret);
             }
         }
 

@@ -21,7 +21,7 @@
         </Style>
     </Window.Resources>
     <StackPanel Margin="4">
-        <TabControl Width="200">
+        <TabControl Width="270">
             <TabItem Header="显示">
                 <Grid Margin="6">
                     <Grid.ColumnDefinitions>
@@ -30,6 +30,9 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
@@ -45,6 +48,35 @@
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="字体" VerticalAlignment="Center" Margin="0,10,6,0" />
+                    <ComboBox x:Name="cbxFontName" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Width="160" Height="24"
+                              HorizontalAlignment="Left" Margin="0,10,0,0" IsEditable="False"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                              DisplayMemberPath="DisplayName" SelectionChanged="FontSetting_Changed">
+                        <ComboBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ComboBox.ItemsPanel>
+                        <ComboBox.ItemContainerStyle>
+                            <Style TargetType="{x:Type ComboBoxItem}">
+                                <Setter Property="FontFamily" Value="{Binding Family}" />
+                                <Setter Property="FontSize" Value="14" />
+                            </Style>
+                        </ComboBox.ItemContainerStyle>
+                    </ComboBox>
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="字号（磅）" VerticalAlignment="Center" Margin="0,10,6,0" />
+                    <ComboBox x:Name="cbxFontSize" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Width="60" Height="24"
+                              HorizontalAlignment="Left" Margin="0,10,0,0" IsEditable="True"
+                              InputMethod.IsInputMethodEnabled="False"
+                              PreviewTextInput="NumberBox_PreviewTextInput"
+                              SelectionChanged="FontSetting_Changed"
+                              TextBoxBase.TextChanged="FontSetting_Changed" />
+                    <Border Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,10,0,0" Height="60"
+                            BorderBrush="Gray" BorderThickness="1" ClipToBounds="True">
+                        <TextBlock x:Name="lblFontPreview" Text="阅读示例 AaBbYy 123" Margin="4,2"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </Border>
                 </Grid>
             </TabItem>
             <TabItem Header="自动翻页">

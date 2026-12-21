@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
+using System.Windows.Markup;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -13,11 +16,110 @@ namespace GPSoft.Tools.ReaderMe.Views
     /// </summary>
     public partial class SettingWindow : Window
     {
+        private static readonly int[] FontSizes = { 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72 };
+
+        /// <summary>
+        /// 字体下拉框中的一项
+        /// </summary>
+        public sealed class FontItem
+        {
+            public FontItem(FontFamily family)
+            {
+                Family = family;
+                Source = family.Source;
+                DisplayName = GetLocalizedName(family);
+            }
+
+            public FontFamily Family { get; private set; }
+            public string Source { get; private set; }
+            public string DisplayName { get; private set; }
+
+            /// <summary>
+            /// 是否与指定的字体名相符（字体名可能是英文名，也可能是本地化名称）
+            /// </summary>
+            public bool Matches(string name)
+            {
+                if (string.Equals(Source, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+                return Family.FamilyNames.Values.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+            }
+
+            private static string GetLocalizedName(FontFamily family)
+            {
+                string name;
+                XmlLanguage language = XmlLanguage.GetLanguage(System.Globalization.CultureInfo.CurrentUICulture.IetfLanguageTag);
+                if (family.FamilyNames.TryGetValue(language, out name))
+                {
+                    return name;
+                }
+                if (family.FamilyNames.TryGetValue(XmlLanguage.GetLanguage("zh-cn"), out name))
+                {
+                    return name;
+                }
+                return family.Source;
+            }
+        }
+
         private int backColor;
+        private List<FontItem> fontItems;
 
         public SettingWindow()
         {
             InitializeComponent();
+        }
+
+        private void LoadFontSetting()
+        {
+            fontItems = Fonts.SystemFontFamilies
+                .Select(f => new FontItem(f))
+                .OrderBy(f => f.DisplayName, StringComparer.CurrentCulture)
+                .ToList();
+            cbxFontName.ItemsSource = fontItems;
+            string fontName = CommonFunc.Config.FontName;
+            FontItem current = fontItems.FirstOrDefault(f => f.Matches(fontName));
+            if (current == null)
+            {
+                // 配置中的字体在本机不存在时仍保留该名称
+                current = new FontItem(new FontFamily(fontName));
+                fontItems.Insert(0, current);
+                cbxFontName.Items.Refresh();
+            }
+            cbxFontName.SelectedItem = current;
+
+            cbxFontSize.ItemsSource = FontSizes;
+            cbxFontSize.Text = CommonFunc.Config.FontSize.ToString();
+            UpdateFontPreview();
+        }
+
+        private int GetSelectedFontSize()
+        {
+            int size;
+            if (!int.TryParse(cbxFontSize.Text.Trim(), out size))
+            {
+                size = CommonFunc.Config.FontSize;
+            }
+            return Math.Max(1, Math.Min(200, size));
+        }
+
+        private void FontSetting_Changed(object sender, RoutedEventArgs e)
+        {
+            if (IsLoaded)
+            {
+                // 下拉选择时 Text 稍后才更新，延迟刷新预览
+                Dispatcher.BeginInvoke(new Action(UpdateFontPreview), System.Windows.Threading.DispatcherPriority.Input);
+            }
+        }
+
+        private void UpdateFontPreview()
+        {
+            FontItem item = cbxFontName.SelectedItem as FontItem;
+            if (item != null)
+            {
+                lblFontPreview.FontFamily = item.Family;
+            }
+            lblFontPreview.FontSize = WindowHelper.PointToPixel(GetSelectedFontSize());
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -30,6 +132,7 @@ namespace GPSoft.Tools.ReaderMe.Views
             tbxMiniScrollRows.Text = CommonFunc.Config.MiniAutoScrollRows.ToString();
             backColor = CommonFunc.Config.BackColor;
             pbxBackColor.Background = new SolidColorBrush(WindowHelper.ToColor(backColor));
+            LoadFontSetting();
             numOpacity.Focus();
             numOpacity.SelectAll();
         }
@@ -52,6 +155,12 @@ namespace GPSoft.Tools.ReaderMe.Views
             CommonFunc.Config.MiniAutoScrollInterval = ParseNumber(tbxMiniScrollInterval, Constants.DEFAULT_AUTOSCROLL_INTERVAL, 1, 999);
             CommonFunc.Config.MiniAutoScrollRows = ParseNumber(tbxMiniScrollRows, Constants.DEFAULT_AUTOSCROLL_ROWS, 1, 999);
             CommonFunc.Config.BackColor = backColor;
+            FontItem fontItem = cbxFontName.SelectedItem as FontItem;
+            if (fontItem != null)
+            {
+                CommonFunc.Config.FontName = fontItem.Source;
+            }
+            CommonFunc.Config.FontSize = GetSelectedFontSize();
             this.DialogResult = true;
         }
 
