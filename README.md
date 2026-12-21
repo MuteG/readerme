@@ -1,6 +1,7 @@
 # readerme
-Automatically exported from code.google.com/p/readerme 
-ReaderMe 是一款轻量的 Windows 文本阅读器，始于 2008 年，2.x 版基于 .NET 10 与 WPF 重写。它能自动识别 GBK、UTF-8 等编码，打开大文件时先显示书签所在位置，再按需加载其余内容。它会根据「第X章」「卷」「回」等关键字和各种编号自动生成目录，目录在左侧自动隐藏的面板里显示，也可以手动编辑、导入和导出。程序还支持书签、迷你模式、透明窗口、全局热键，以及自定义字体和字号。
+Automatically exported from code.google.com/p/readerme
+
+ReaderMe 是一款轻量的 Windows 纯文本小说阅读器，始于 2008 年，2.x 版基于 .NET 10 与 WPF 重写。它能自动识别 GBK、UTF-8 等编码，打开大文件时先显示书签所在位置，再按需加载其余内容。它会根据「第X章」「卷」「回」等关键字和各种编号自动生成目录，目录在左侧自动隐藏的面板里显示，也可以手动编辑、导入和导出。程序还支持书签、迷你模式、透明窗口、全局热键，以及自定义字体和字号。
 
 ## 构建
 
