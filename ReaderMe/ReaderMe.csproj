@@ -34,12 +34,6 @@
     </EmbeddedResource>
   </ItemGroup>
 
-  <ItemGroup>
-    <None Update="ReaderMe.xml">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
-
   <!-- 原有的生成后事件：目标目录存在时才复制 -->
   <Target Name="CopyToReleaseFolder" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT' And Exists('D:\workspace\ReaderMe\release')">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="D:\workspace\ReaderMe\release" />
