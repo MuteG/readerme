@@ -11,6 +11,8 @@ namespace GPSoft.Tools.ReaderMe
     {
         //限制单例运行
         private static Mutex mutex;
+        // 只有成功取得互斥锁的实例才能释放它
+        private static bool ownsMutex;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -18,6 +20,7 @@ namespace GPSoft.Tools.ReaderMe
 
             bool canCreateNew;
             mutex = new Mutex(true, "ReaderMeByGYP", out canCreateNew);
+            ownsMutex = canCreateNew;
             if (!canCreateNew)
             {
                 MessageBox.Show("程序正在运行中。", "警告", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -37,7 +40,11 @@ namespace GPSoft.Tools.ReaderMe
         {
             if (mutex != null)
             {
-                mutex.ReleaseMutex();    //必须
+                if (ownsMutex)
+                {
+                    mutex.ReleaseMutex();    //必须
+                    ownsMutex = false;
+                }
                 mutex.Dispose();
                 mutex = null;
             }
