@@ -10,7 +10,7 @@ namespace GPSoft.Tools.ReaderMe.Helper
     {
         private FileHelper() { }
 
-        private static MD5 md5 = new MD5CryptoServiceProvider();
+        private static MD5 md5 = MD5.Create();
 
         private static string MD5ByteToStr(byte[] b)
         {
@@ -38,7 +38,7 @@ namespace GPSoft.Tools.ReaderMe.Helper
 
         public static string CalcStringMD5(string str)
         {
-            byte[] source = System.Text.Encoding.Default.GetBytes(str);
+            byte[] source = GPSoft.Tools.ReaderMe.Common.CommonFunc.AnsiEncoding.GetBytes(str);
             byte[] md5Hash = md5.ComputeHash(source);
             return MD5ByteToStr(md5Hash);
         }

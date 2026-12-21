@@ -379,7 +379,7 @@ namespace GPSoft.Tools.ReaderMe.Forms
                     {
                         if (null != CommonFunc.ActiveFile)
                         {
-                            if (CommonFunc.GetEncoding(CommonFunc.ActiveFile.Path) == Encoding.Default &&
+                            if (CommonFunc.GetEncoding(CommonFunc.ActiveFile.Path) == CommonFunc.AnsiEncoding &&
                                 (item.Text.Equals(Constants.ENCODE_MENU_GB2312) ||
                                 item.Text.Equals(Constants.ENCODE_MENU_SHIFT_JIS)))
                             {

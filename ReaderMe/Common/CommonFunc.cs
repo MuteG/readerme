@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -14,6 +15,20 @@ namespace GPSoft.Tools.ReaderMe.Common
         #region 公有变量
 
         public static Configurations Config = Configurations.GetInstance();
+
+        /// <summary>
+        /// 系统当前的 ANSI 编码（如简体中文系统下为 GBK）。
+        /// .NET Framework 中的 Encoding.Default 即为此编码，
+        /// 而在 .NET Core 及以后版本中 Encoding.Default 固定为 UTF-8，因此改用此属性。
+        /// </summary>
+        public static readonly Encoding AnsiEncoding = CreateAnsiEncoding();
+
+        private static Encoding CreateAnsiEncoding()
+        {
+            // 注册代码页编码（GB2312、Shift_JIS 等），.NET Core 默认不包含这些编码
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            return Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.ANSICodePage);
+        }
 
         #endregion
 
@@ -374,7 +389,7 @@ namespace GPSoft.Tools.ReaderMe.Common
             byte[] UnicodeBIG=new byte[]{0xFE,0xFF};
             byte[] UTF8=new byte[]{0xEF,0xBB,0xBF};*/
 
-            BinaryReader r = new BinaryReader(fs, System.Text.Encoding.Default);
+            BinaryReader r = new BinaryReader(fs, AnsiEncoding);
             byte[] ss;
             if (fs.Length >= 3)
             {
@@ -386,7 +401,7 @@ namespace GPSoft.Tools.ReaderMe.Common
             }
             else
             {
-                return Encoding.Default;
+                return AnsiEncoding;
             }
             r.Close();
             //编码类型 Coding=编码类型.ASCII;
@@ -406,12 +421,12 @@ namespace GPSoft.Tools.ReaderMe.Common
                 }
                 else
                 {
-                    return Encoding.Default;
+                    return AnsiEncoding;
                 }
             }
             else
             {
-                return Encoding.Default;
+                return AnsiEncoding;
             }
         }
 

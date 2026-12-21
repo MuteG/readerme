@@ -62,7 +62,7 @@ namespace GPSoft.Tools.ReaderMe.Model
             {
                 if (string.IsNullOrEmpty(_Encode))
                 {
-                    _Encode = Encoding.Default.WebName;
+                    _Encode = CommonFunc.AnsiEncoding.WebName;
                 }
                 return _Encode;
             }
@@ -71,7 +71,7 @@ namespace GPSoft.Tools.ReaderMe.Model
                 _Encode = value;
                 if (string.IsNullOrEmpty(_Encode))
                 {
-                    _Encode = Encoding.Default.WebName;
+                    _Encode = CommonFunc.AnsiEncoding.WebName;
                 }
             }
         }
