@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Drawing;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using GPSoft.Tools.ReaderMe.Forms;
@@ -18,6 +20,12 @@ namespace GPSoft.Tools.ReaderMe
             Mutex m = new Mutex(true, "ReaderMeByGYP", out canCreateNew);
             if (canCreateNew)
             {
+                // .NET Core 起需显式注册 GB2312、Shift_JIS 等代码页编码
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                // 保持与 .NET Framework 版本一致的显示效果：
+                // 不感知 DPI（由系统缩放），并使用系统默认 GUI 字体而非 .NET Core 默认的 Segoe UI
+                Application.SetHighDpiMode(HighDpiMode.DpiUnaware);
+                Application.SetDefaultFont(SystemFonts.DefaultFont);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 //CommonFunc.config = Configurations.GetInstance();

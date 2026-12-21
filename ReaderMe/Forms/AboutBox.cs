@@ -33,7 +33,7 @@ namespace GPSoft.Tools.ReaderMe.Forms
                         return titleAttribute.Title;
                     }
                 }
-                return System.IO.Path.GetFileNameWithoutExtension(Assembly.GetExecutingAssembly().CodeBase);
+                return System.IO.Path.GetFileNameWithoutExtension(Assembly.GetExecutingAssembly().Location);
             }
         }
 
@@ -118,7 +118,7 @@ namespace GPSoft.Tools.ReaderMe.Forms
             llblCompanyName.LinkVisited = true;
             //Call the Process.Start method to open the default browser 
             //with a URL:
-            System.Diagnostics.Process.Start("http://www.cnblogs.com/gaoyunpeng/");
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("http://www.cnblogs.com/gaoyunpeng/") { UseShellExecute = true });
         }
 
     }

@@ -1,2 +1,4 @@
 /ReaderMe/bin
 /ReaderMe/obj
+.vs/
+*.user

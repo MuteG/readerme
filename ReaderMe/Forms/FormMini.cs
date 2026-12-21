@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 using GPSoft.Tools.ReaderMe.Common;
@@ -10,6 +11,8 @@ namespace GPSoft.Tools.ReaderMe.Forms
     {
         private int _BookMark = 0;
 
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public int BookMark
         {
             get
@@ -36,6 +39,8 @@ namespace GPSoft.Tools.ReaderMe.Forms
             this.BackColor = Color.FromArgb(CommonFunc.Config.BackColor);
         }
 
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string RichText
         {
             set
