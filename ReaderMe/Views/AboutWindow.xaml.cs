@@ -18,7 +18,6 @@ namespace GPSoft.Tools.ReaderMe.Views
             this.labelProductName.Text = AssemblyProduct;
             this.labelVersion.Text = String.Format("版本 {0}", AssemblyVersion);
             this.labelCopyright.Text = AssemblyCopyright;
-            this.runCompanyName.Text = AssemblyCompany;
             this.textBoxDescription.Text = AssemblyDescription + "文本阅读器\r\n作者邮箱：gaoyunpeng1982@gmail.com";
         }
 
@@ -44,7 +43,7 @@ namespace GPSoft.Tools.ReaderMe.Views
 
         public string AssemblyVersion
         {
-            get { return Assembly.GetExecutingAssembly().GetName().Version.ToString(); }
+            get { return Assembly.GetExecutingAssembly().GetName().Version.ToString(3); }
         }
 
         public string AssemblyDescription
