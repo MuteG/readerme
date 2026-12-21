@@ -1,6 +1,4 @@
-﻿using System.Windows.Forms;
-
-namespace GPSoft.Tools.ReaderMe.Model
+﻿namespace GPSoft.Tools.ReaderMe.Model
 {
     public class FindStatus
     {
@@ -9,8 +7,6 @@ namespace GPSoft.Tools.ReaderMe.Model
         private bool _MatchCase;
 
         private bool _WholeWord;
-
-        private RichTextBoxFinds _BoxFinds;
 
         private int _StartIndex;
 
@@ -48,12 +44,6 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// <summary>
         /// 获取或者设置如何在文本区域中搜索
         /// </summary>
-        public RichTextBoxFinds BoxFinds
-        {
-            get { return _BoxFinds; }
-            set { _BoxFinds = value; }
-        }
-
         /// <summary>
         /// 获取或者设置是否全字匹配
         /// </summary>
@@ -84,7 +74,6 @@ namespace GPSoft.Tools.ReaderMe.Model
         public FindStatus()
         {
             this._MatchCase = false;
-            this._BoxFinds = RichTextBoxFinds.None;
             this._SelectedString = string.Empty;
             this._StartIndex = 0;
             this._EndIndex = 0;
@@ -95,7 +84,6 @@ namespace GPSoft.Tools.ReaderMe.Model
         public FindStatus(FindStatus status)
         {
             this._MatchCase = status.MatchCase;
-            this._BoxFinds = status.BoxFinds;
             this._SelectedString = status.SelectedString;
             this._StartIndex = status.StartIndex;
             this._EndIndex = status.EndIndex;
@@ -103,10 +91,9 @@ namespace GPSoft.Tools.ReaderMe.Model
             this._Reverse = status.Reverse;
         }
 
-        public FindStatus(bool matchCase, RichTextBoxFinds boxFinds, string selectedString, int startIndex, int endIndex, bool wholeWord, bool reverse)
+        public FindStatus(bool matchCase, string selectedString, int startIndex, int endIndex, bool wholeWord, bool reverse)
         {
             this._MatchCase = matchCase;
-            this._BoxFinds = boxFinds;
             this._SelectedString = selectedString;
             this._StartIndex = startIndex;
             this._EndIndex = endIndex;

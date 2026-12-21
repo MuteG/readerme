@@ -1,8 +1,6 @@
 ﻿using System;
-using System.Data;
 using System.IO;
 using System.Security.Cryptography;
-using System.Windows.Forms;
 
 namespace GPSoft.Tools.ReaderMe.Helper
 {

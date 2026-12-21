@@ -1,32 +1,28 @@
-﻿using System;
-using System.Runtime.InteropServices;
+using System;
+using System.Collections.Generic;
+using System.Windows.Input;
+using System.Windows.Interop;
+using GPSoft.Tools.ReaderMe.Common;
 
 namespace GPSoft.Tools.ReaderMe.Helper
 {
     public delegate void HotkeyEventHandler(int HotKeyID);
 
-    public class Hotkey : System.Windows.Forms.IMessageFilter
+    /// <summary>
+    /// 系统（全局）热键。通过窗口句柄的消息钩子接收 WM_HOTKEY 消息。
+    /// </summary>
+    public class Hotkey
     {
         //存储定义的热键的ID
-        System.Collections.Hashtable keyIDs = new System.Collections.Hashtable();
-        //存放调用该类的窗体的句柄
-        private IntPtr hWnd;
-
-        public IntPtr HWnd
-        {
-            get { return hWnd; }
-            set
-            {
-                hWnd = value;
-                //在类中监窗体的消息
-                System.Windows.Forms.Application.AddMessageFilter(this);
-            }
-        }
+        private readonly List<ushort> keyIDs = new List<ushort>();
+        //接收热键消息的窗口
+        private HwndSource source;
 
         //热键的事件
         public event HotkeyEventHandler OnHotkey;
 
         //组合键枚举
+        [Flags]
         public enum KeyFlags
         {
             MOD_ALT = 0x1,
@@ -34,119 +30,69 @@ namespace GPSoft.Tools.ReaderMe.Helper
             MOD_SHIFT = 0x4,
             MOD_WIN = 0x8
         }
-        //注册热键API
-        [DllImport("user32.dll")]
-        public static extern UInt32 RegisterHotKey(IntPtr hWnd, UInt32 id, UInt32 fsModifiers, UInt32 vk);
-        //删除热键API
-        [DllImport("user32.dll")]
-        public static extern UInt32 UnregisterHotKey(IntPtr hWnd, UInt32 id);
-        //填加全局原子表API,获取得到一个唯一标识的原子
-        [DllImport("kernel32.dll")]
-        public static extern UInt32 GlobalAddAtom(String lpString);
-        //释放全局原子表API
-        [DllImport("kernel32.dll")]
-        public static extern UInt32 GlobalDeleteAtom(UInt32 nAtom);
 
-        /**/
         /// <summary>
-        /// 构造函数
+        /// 获取或设置接收热键消息的窗口句柄
         /// </summary>
-        /// <param name="hWnd">调用该类的窗体的句柄</param>
-        public Hotkey(IntPtr hWnd)
+        public IntPtr HWnd
         {
-            this.HWnd = hWnd;
+            get { return source == null ? IntPtr.Zero : source.Handle; }
+            set
+            {
+                if (source != null)
+                {
+                    source.RemoveHook(WndProc);
+                }
+                source = HwndSource.FromHwnd(value);
+                if (source != null)
+                {
+                    source.AddHook(WndProc);
+                }
+            }
         }
 
-        public Hotkey()
-        {
-        }
-
-        /**/
         /// <summary>
         /// 注册热键
         /// </summary>
-        /// <param name="Key">常规键</param>
+        /// <param name="key">常规键</param>
         /// <param name="keyflags">功能键</param>
         /// <returns>热键ID</returns>
-        public int RegisterHotKey(System.Windows.Forms.Keys Key, KeyFlags keyflags)
+        public int RegisterHotKey(Key key, KeyFlags keyflags)
         {
-            UInt32 hotkeyid = GlobalAddAtom(System.Guid.NewGuid().ToString());
-            RegisterHotKey((IntPtr)hWnd, hotkeyid, (UInt32)keyflags, (UInt32)Key);
-            keyIDs.Add(hotkeyid, hotkeyid);
-            return (int)hotkeyid;
+            ushort hotkeyid = NativeMethods.GlobalAddAtom(Guid.NewGuid().ToString());
+            NativeMethods.RegisterHotKey(HWnd, hotkeyid, (uint)keyflags, (uint)KeyInterop.VirtualKeyFromKey(key));
+            keyIDs.Add(hotkeyid);
+            return hotkeyid;
         }
 
         /// <summary>
         /// 释放全部热键
         /// </summary>
-        public bool UnregisterHotKeys()
+        public void UnregisterHotKeys()
         {
-            try
+            foreach (ushort key in keyIDs)
             {
-                foreach (UInt32 key in keyIDs.Values)
-                {
-                    UnregisterHotKey(hWnd, key);
-                }
-                return true;
+                NativeMethods.UnregisterHotKey(HWnd, key);
+                NativeMethods.GlobalDeleteAtom(key);
             }
-            catch (Exception ex)
-            {
-                return false;
-            }
-
+            keyIDs.Clear();
         }
 
-        /**/
-        /// <summary>
-        /// 释放指定热键
-        /// </summary>
-        /// <param name="key">热键ID</param>
-        public bool UnregisterHotKeys(UInt32 key)
-        {
-            try
-            {
-                UnregisterHotKey(hWnd, key);
-                GlobalDeleteAtom(key);
-                keyIDs.Remove(key);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                return false;
-            }
-        }
-        
-        /**/
         /// <summary>
         /// 监视热键
         /// </summary>
-        /// <param name="m">窗体消息</param>
-        /// <returns></returns>
-        public bool PreFilterMessage(ref System.Windows.Forms.Message m)
+        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            //如果m.Msg的值为0x0312那么表示用户按下了热键
-            if (m.Msg == 0x312)
+            if (msg == NativeMethods.WM_HOTKEY && OnHotkey != null)
             {
-                //是否有对应的事件函数
-                if (OnHotkey != null)
+                int id = wParam.ToInt32();
+                if (keyIDs.Contains((ushort)id))
                 {
-                    //在热键集合中查找当前按键
-                    foreach (UInt32 key in keyIDs.Values)
-                    {
-                        if ((UInt32)m.WParam == key)
-                        {
-                            //执行事件函数
-                            OnHotkey((int)m.WParam);
-                            return true;
-                        }
-                    }
-                    //m.Msg = 0x0;
-                    //m.Result = IntPtr.Zero;
-                    
+                    OnHotkey(id);
+                    handled = true;
                 }
             }
-            
-            return false;
+            return IntPtr.Zero;
         }
     }
 }

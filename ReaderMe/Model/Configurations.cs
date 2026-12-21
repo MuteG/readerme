@@ -1,10 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using GPSoft.Tools.ReaderMe.Common;
 using GPSoft.Tools.ReaderMe.Helper;
-using System.Windows.Forms;
+using System.Windows;
 
 namespace GPSoft.Tools.ReaderMe.Model
 {
@@ -342,9 +341,9 @@ namespace GPSoft.Tools.ReaderMe.Model
             }
             ReadWindowSize(out m_Width, "Width", 166);
             ReadWindowSize(out m_Height, "Height", 166);
-            Rectangle screenArea = Screen.PrimaryScreen.WorkingArea;
-            ReadWindowSize(out m_Top, "Top", (screenArea.Height - m_Height) / 2);
-            ReadWindowSize(out m_Left, "Left", (screenArea.Width - m_Width) / 2);
+            Rect screenArea = SystemParameters.WorkArea;
+            ReadWindowSize(out m_Top, "Top", (int)(screenArea.Height - m_Height) / 2);
+            ReadWindowSize(out m_Left, "Left", (int)(screenArea.Width - m_Width) / 2);
             ReadWindowSize(out m_MiniWidth, "MiniWidth", 150);
             ReadWindowSize(out m_MiniTop, "MiniTop", 0);
             ReadWindowSize(out m_MiniLeft, "MiniLeft", 0);
@@ -379,7 +378,7 @@ namespace GPSoft.Tools.ReaderMe.Model
             m_FontName = m_Xml.ReadString("FontName", "NSimSun");
             m_FontSize = m_Xml.ReadInteger("FontSize", 12);
             m_ReadOnly = m_Xml.ReadInteger("ReadOnly", 1);
-            m_BackColor = m_Xml.ReadInteger("BackColor", Color.White.ToArgb());
+            m_BackColor = m_Xml.ReadInteger("BackColor", unchecked((int)0xFFFFFFFF));
             m_FileInfoList =  m_Xml.GetAllNodeValues<FileInformation>(Constants.XPATH);
         }
 
