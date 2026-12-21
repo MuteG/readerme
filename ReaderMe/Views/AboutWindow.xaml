@@ -19,9 +19,9 @@
         <TextBlock x:Name="labelVersion" Grid.Row="1" Margin="0,0,0,4" />
         <TextBlock x:Name="labelCopyright" Grid.Row="2" Margin="0,0,0,4" />
         <TextBlock Grid.Row="3" Margin="0,0,0,6">
-            <Run Text="作品主页： " />
-            <Hyperlink x:Name="llblCompanyName" NavigateUri="http://www.cnblogs.com/gaoyunpeng/" RequestNavigate="Hyperlink_RequestNavigate">
-                <Run x:Name="runCompanyName" />
+            <Run Text="作者博客： " />
+            <Hyperlink x:Name="llblCompanyName" NavigateUri="https://blog.mute-g.com" RequestNavigate="Hyperlink_RequestNavigate">
+                <Run Text="blog.mute-g.com" />
             </Hyperlink>
         </TextBlock>
         <TextBox x:Name="textBoxDescription" Grid.Row="4" IsReadOnly="True" TextWrapping="Wrap"
