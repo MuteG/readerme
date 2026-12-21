@@ -13,6 +13,7 @@ using System.Windows.Threading;
 using GPSoft.Tools.ReaderMe.Common;
 using GPSoft.Tools.ReaderMe.Helper;
 using GPSoft.Tools.ReaderMe.Model;
+using GPSoft.Tools.ReaderMe.Logging;
 using Microsoft.Win32;
 
 namespace GPSoft.Tools.ReaderMe.Controller
@@ -331,8 +332,9 @@ namespace GPSoft.Tools.ReaderMe.Controller
                 }
                 CommonFunc.Config.AddFile(CommonFunc.ActiveFile);
             }
-            catch
+            catch (Exception ex)
             {
+                AppLog.Error(ex, "打开文件时发生了错误。");
                 MessageBox.Show(owner, "打开文件时发生了错误。", "异常", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -488,6 +490,7 @@ namespace GPSoft.Tools.ReaderMe.Controller
 
         private void OnLoadFailed(Exception ex)
         {
+            AppLog.Error(ex, "读取文件时发生了错误。");
             ResetDocument(DocumentText.CreateEmpty());
             LoadStateChanged?.Invoke(this, EventArgs.Empty);
             MessageBox.Show(owner, "读取文件时发生了错误：" + ex.Message, "异常", MessageBoxButton.OK, MessageBoxImage.Error);

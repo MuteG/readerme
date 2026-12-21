@@ -1,6 +1,10 @@
+using System;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
+using GPSoft.Tools.ReaderMe.Common;
+using GPSoft.Tools.ReaderMe.Logging;
 
 namespace GPSoft.Tools.ReaderMe
 {
@@ -18,6 +22,17 @@ namespace GPSoft.Tools.ReaderMe
         {
             base.OnStartup(e);
 
+            // 未处理的异常写入日志（UI 线程上未处理的异常也会到达 AppDomain.UnhandledException）
+            AppDomain.CurrentDomain.UnhandledException += (sender, args) =>
+            {
+                AppLog.Critical(args.ExceptionObject as Exception, "未处理的异常，程序终止。");
+                AppLog.Shutdown();
+            };
+            TaskScheduler.UnobservedTaskException += (sender, args) =>
+            {
+                AppLog.Error(args.Exception, "后台任务中未处理的异常。");
+            };
+
             bool canCreateNew;
             mutex = new Mutex(true, "ReaderMeByGYP", out canCreateNew);
             ownsMutex = canCreateNew;
@@ -30,6 +45,9 @@ namespace GPSoft.Tools.ReaderMe
 
             // .NET Core 起需显式注册 GB2312、Shift_JIS 等代码页编码
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+            // 读取配置后按配置切换日志目录（默认为程序所在目录下的 log 文件夹）
+            AppLog.Directory = CommonFunc.Config.LogPath;
 
             Views.MainWindow window = new Views.MainWindow();
             this.MainWindow = window;
@@ -48,6 +66,7 @@ namespace GPSoft.Tools.ReaderMe
                 mutex.Dispose();
                 mutex = null;
             }
+            AppLog.Shutdown();
             base.OnExit(e);
         }
     }

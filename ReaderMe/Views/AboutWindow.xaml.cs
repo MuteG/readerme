@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Navigation;
+using GPSoft.Tools.ReaderMe.Logging;
 
 namespace GPSoft.Tools.ReaderMe.Views
 {
@@ -74,8 +75,9 @@ namespace GPSoft.Tools.ReaderMe.Views
             {
                 Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                AppLog.Error(ex, "打开链接时发生了错误：" + e.Uri.AbsoluteUri);
                 MessageBox.Show(this, "Unable to open link that was clicked.");
             }
             e.Handled = true;
