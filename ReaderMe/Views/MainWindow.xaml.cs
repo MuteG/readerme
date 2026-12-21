@@ -940,7 +940,9 @@ namespace GPSoft.Tools.ReaderMe.Views
         {
             if (chapterPanel.Visibility == Visibility.Visible && textBoxController.IsPositionReady)
             {
-                chapterPanel.SelectChapterAt(textBoxController.ToGlobalIndex(txtText.GetFirstVisibleCharIndex()));
+                // 章节标题所在的行也属于该章节：最上面一行里有标题（包括夹在行中间的标题）时，
+                // 当前章节就是这个标题，所以用第一个可见行的行尾而不是行首来判断
+                chapterPanel.SelectChapterAt(textBoxController.ToGlobalIndex(txtText.GetFirstVisibleLineEndIndex()));
             }
         }
 
