@@ -96,6 +96,7 @@
                         <MenuItem Header="做书签" Click="MenuPopBookMark_Click" />
                         <MenuItem Header="移至书签" Click="MenuJumpToBookMark_Click" />
                         <MenuItem Header="在此处添加章节" Click="MenuPopAddChapter_Click" />
+                        <MenuItem Header="自动抽取目录" Click="MenuExtractChapters_Click" />
                         <Separator />
                         <MenuItem Header="迷你模式" Click="MenuMini_Click" />
                         <MenuItem x:Name="mnuItemPopSimpleMode" Header="精简模式" Click="MenuSimpleMode_Click" />
