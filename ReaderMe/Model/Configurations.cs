@@ -1,26 +1,74 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Windows;
 using GPSoft.Tools.ReaderMe.Common;
 using GPSoft.Tools.ReaderMe.Helper;
-using System.Windows;
 
 namespace GPSoft.Tools.ReaderMe.Model
 {
+    /// <summary>
+    /// 配置文件（ReaderMe.json）中保存的数据
+    /// </summary>
+    public sealed class ConfigData
+    {
+        public string LogPath { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public int Top { get; set; }
+        public int Left { get; set; }
+        public int Opacity { get; set; }
+        public int MiniWidth { get; set; }
+        public int MiniTop { get; set; }
+        public int MiniLeft { get; set; }
+        public int IsDebug { get; set; }
+        public int WordWrap { get; set; }
+        public int NormalAutoScrollInterval { get; set; } = Constants.DEFAULT_AUTOSCROLL_INTERVAL;
+        public int NormalAutoScrollRows { get; set; } = Constants.DEFAULT_AUTOSCROLL_ROWS;
+        public int MiniAutoScrollInterval { get; set; } = Constants.DEFAULT_AUTOSCROLL_INTERVAL;
+        public int MiniAutoScrollRows { get; set; } = Constants.DEFAULT_AUTOSCROLL_ROWS;
+        public string FontName { get; set; } = "NSimSun";
+        public int FontSize { get; set; } = 12;
+        public bool ReadOnly { get; set; } = true;
+        /// <summary>阅读窗口背景色（ARGB），默认白色</summary>
+        public int BackColor { get; set; } = unchecked((int)0xFFFFFFFF);
+        public List<FileInformation> Files { get; set; } = new List<FileInformation>();
+    }
+
+    /// <summary>
+    /// 程序配置。保存在程序目录下的 ReaderMe.json 中，每次修改后立即写入文件。
+    /// 首次运行时如果存在旧版的 ReaderMe.xml，会自动导入其中的设置与阅读记录。
+    /// </summary>
     public class Configurations
     {
+        public const string CONFIG_FILE_NAME = "ReaderMe.json";
+        public const string LEGACY_CONFIG_FILE_NAME = "ReaderMe.xml";
+
+        private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            // 中文路径等保持原样，便于阅读
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        };
+
         private static Configurations m_ConfigInstance = null;
+
+        private readonly string m_FilePath;
+        private ConfigData m_Data;
+
         private Configurations(string filePath)
         {
-            m_Xml = new XMLHelper(filePath);
-            ReadConig();
+            m_FilePath = filePath;
+            Load();
         }
 
         public static Configurations GetInstance()
         {
             if (null == m_ConfigInstance)
             {
-                string filePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ReaderMe.xml");
+                string filePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, CONFIG_FILE_NAME);
                 m_ConfigInstance = new Configurations(filePath);
             }
             return m_ConfigInstance;
@@ -28,19 +76,10 @@ namespace GPSoft.Tools.ReaderMe.Model
 
         #region 变量声明
 
-        private XMLHelper m_Xml;
-        private List<FileInformation> m_FileInfoList;
-
-        private string m_LogPath = string.Empty;
-        private string m_FontName;
-
-        private int m_Width, m_Height, m_Top, m_Left, m_opacity;
-        private int m_MiniWidth, m_MiniTop, m_MiniLeft;
-        private int m_IsDebug;
-        private int m_FontSize;
-        private int m_WordWrap;
-        private int m_NormalAutoScrollInterval;
-        private int m_BackColor;
+        private List<FileInformation> m_FileInfoList
+        {
+            get { return m_Data.Files; }
+        }
 
         #endregion
 
@@ -51,26 +90,21 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public List<FileInformation> FileInfoList
         {
-            get { return m_FileInfoList; }
+            get { return m_Data.Files; }
             set
             {
-                m_FileInfoList = value;
-                m_Xml.SetAllNodeValues(Constants.XPATH, value, "MD5");
+                m_Data.Files = value ?? new List<FileInformation>();
+                Save();
             }
         }
 
-        private int m_ReadOnly = 1;
         /// <summary>
         /// 获取或者设置文件是否只读
         /// </summary>
         public bool ReadOnly
         {
-            get { return m_ReadOnly == 1; }
-            set
-            {
-                m_ReadOnly = value ? 1 : 0;
-                m_Xml.WriteInteger("ReadOnly", m_ReadOnly);
-            }
+            get { return m_Data.ReadOnly; }
+            set { m_Data.ReadOnly = value; Save(); }
         }
 
         /// <summary>
@@ -78,19 +112,16 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public string LogPath
         {
-            get { return m_LogPath; }
+            get { return m_Data.LogPath; }
         }
+
         /// <summary>
         /// 获取或者设置阅读窗口背景色
         /// </summary>
         public int BackColor
         {
-            get { return m_BackColor; }
-            set
-            {
-                m_BackColor = value;
-                m_Xml.WriteInteger("BackColor", value);
-            }
+            get { return m_Data.BackColor; }
+            set { m_Data.BackColor = value; Save(); }
         }
 
         /// <summary>
@@ -98,12 +129,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int Width
         {
-            get { return m_Width; }
-            set
-            {
-                m_Width = value;
-                m_Xml.WriteInteger("Width", value);
-            }
+            get { return m_Data.Width; }
+            set { m_Data.Width = value; Save(); }
         }
 
         /// <summary>
@@ -111,12 +138,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int Height
         {
-            get { return m_Height; }
-            set
-            {
-                m_Height = value;
-                m_Xml.WriteInteger("Height", value);
-            }
+            get { return m_Data.Height; }
+            set { m_Data.Height = value; Save(); }
         }
 
         /// <summary>
@@ -124,12 +147,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int Top
         {
-            get { return m_Top; }
-            set
-            {
-                m_Top = value;
-                m_Xml.WriteInteger("Top", value);
-            }
+            get { return m_Data.Top; }
+            set { m_Data.Top = value; Save(); }
         }
 
         /// <summary>
@@ -137,12 +156,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int Left
         {
-            get { return m_Left; }
-            set
-            {
-                m_Left = value;
-                m_Xml.WriteInteger("Left", value);
-            }
+            get { return m_Data.Left; }
+            set { m_Data.Left = value; Save(); }
         }
 
         /// <summary>
@@ -150,12 +165,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int MiniWidth
         {
-            get { return m_MiniWidth; }
-            set
-            {
-                m_MiniWidth = value;
-                m_Xml.WriteInteger("MiniWidth", value);
-            }
+            get { return m_Data.MiniWidth; }
+            set { m_Data.MiniWidth = value; Save(); }
         }
 
         /// <summary>
@@ -163,12 +174,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int MiniTop
         {
-            get { return m_MiniTop; }
-            set
-            {
-                m_MiniTop = value;
-                m_Xml.WriteInteger("MiniTop", value);
-            }
+            get { return m_Data.MiniTop; }
+            set { m_Data.MiniTop = value; Save(); }
         }
 
         /// <summary>
@@ -176,12 +183,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int MiniLeft
         {
-            get { return m_MiniLeft; }
-            set
-            {
-                m_MiniLeft = value;
-                m_Xml.WriteInteger("MiniLeft", value);
-            }
+            get { return m_Data.MiniLeft; }
+            set { m_Data.MiniLeft = value; Save(); }
         }
 
         /// <summary>
@@ -189,20 +192,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int Opacity
         {
-            get { return m_opacity; }
-            set
-            {
-                m_opacity = value;
-                if (m_opacity > 100)
-                {
-                    m_opacity = 100;
-                }
-                else if (m_opacity < 0)
-                {
-                    m_opacity = 0;
-                }
-                m_Xml.WriteInteger("Opacity", m_opacity);
-            }
+            get { return m_Data.Opacity; }
+            set { m_Data.Opacity = Math.Max(0, Math.Min(100, value)); Save(); }
         }
 
         /// <summary>
@@ -210,7 +201,7 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int IsDebug
         {
-            get { return m_IsDebug; }
+            get { return m_Data.IsDebug; }
         }
 
         /// <summary>
@@ -218,54 +209,35 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int NormalAutoScrollInterval
         {
-            get { return m_NormalAutoScrollInterval; }
-            set
-            {
-                m_NormalAutoScrollInterval = value;
-                m_Xml.WriteInteger("NormalAutoScrollInterval", m_NormalAutoScrollInterval);
-            }
+            get { return m_Data.NormalAutoScrollInterval; }
+            set { m_Data.NormalAutoScrollInterval = value; Save(); }
         }
 
-        private int m_NormalAutoScrollRows;
         /// <summary>
         /// 获取或者设置通常模式下自动滚动的距离（行数）
         /// </summary>
         public int NormalAutoScrollRows
         {
-            get { return m_NormalAutoScrollRows; }
-            set
-            {
-                m_NormalAutoScrollRows = value;
-                m_Xml.WriteInteger("NormalAutoScrollRows", m_NormalAutoScrollRows);
-            }
+            get { return m_Data.NormalAutoScrollRows; }
+            set { m_Data.NormalAutoScrollRows = value; Save(); }
         }
 
-        private int m_MiniAutoScrollInterval;
         /// <summary>
         /// 获取或者设置迷你模式下自动滚动的时间间隔（秒）
         /// </summary>
         public int MiniAutoScrollInterval
         {
-            get { return m_MiniAutoScrollInterval; }
-            set
-            {
-                m_MiniAutoScrollInterval = value;
-                m_Xml.WriteInteger("MiniAutoScrollInterval", m_MiniAutoScrollInterval);
-            }
+            get { return m_Data.MiniAutoScrollInterval; }
+            set { m_Data.MiniAutoScrollInterval = value; Save(); }
         }
 
-        private int m_MiniAutoScrollRows = 1;
         /// <summary>
         /// 获取或者设置迷你模式下自动滚动的距离（行数）
         /// </summary>
         public int MiniAutoScrollRows
         {
-            get { return m_MiniAutoScrollRows; }
-            set
-            {
-                m_MiniAutoScrollRows = value;
-                m_Xml.WriteInteger("MiniAutoScrollRows", m_MiniAutoScrollRows);
-            }
+            get { return m_Data.MiniAutoScrollRows; }
+            set { m_Data.MiniAutoScrollRows = value; Save(); }
         }
 
         /// <summary>
@@ -273,12 +245,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int WordWrap
         {
-            get { return m_WordWrap; }
-            set
-            {
-                m_WordWrap = value;
-                m_Xml.WriteInteger("WordWrap", m_WordWrap);
-            }
+            get { return m_Data.WordWrap; }
+            set { m_Data.WordWrap = value; Save(); }
         }
 
         /// <summary>
@@ -286,12 +254,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public int FontSize
         {
-            get { return m_FontSize; }
-            set
-            {
-                m_FontSize = value;
-                m_Xml.WriteInteger("FontSize", m_FontSize);
-            }
+            get { return m_Data.FontSize; }
+            set { m_Data.FontSize = value; Save(); }
         }
 
         /// <summary>
@@ -299,12 +263,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public string FontName
         {
-            get { return m_FontName; }
-            set
-            {
-                m_FontName = value;
-                m_Xml.WriteString("FontName", m_FontName);
-            }
+            get { return m_Data.FontName; }
+            set { m_Data.FontName = value; Save(); }
         }
 
         #endregion
@@ -312,74 +272,127 @@ namespace GPSoft.Tools.ReaderMe.Model
         #region 功能函数
 
         /// <summary>
-        /// 读取窗体大小、位置值
+        /// 读取配置文件。JSON 不存在时尝试导入旧版 XML 配置，并补全默认值。
         /// </summary>
-        /// <param name="param">记载数值的变量</param>
-        /// <param name="nodeName">节点名</param>
-        /// <param name="defaultValue">默认值</param>
-        private void ReadWindowSize(out int param, string nodeName, int defaultValue)
+        private void Load()
         {
-            param = m_Xml.ReadInteger(nodeName, 0);
-            if (0 == param)
+            ConfigData data = null;
+            if (File.Exists(m_FilePath))
             {
-                param = defaultValue;
-                m_Xml.WriteInteger(nodeName, param);
+                try
+                {
+                    data = JsonSerializer.Deserialize<ConfigData>(File.ReadAllText(m_FilePath), JsonOptions);
+                }
+                catch (Exception)
+                {
+                    // 文件损坏时备份后重新生成，避免程序无法启动
+                    try
+                    {
+                        File.Copy(m_FilePath, m_FilePath + ".bak", true);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                    data = null;
+                }
+            }
+            else
+            {
+                data = ImportLegacyXml(Path.Combine(Path.GetDirectoryName(m_FilePath), LEGACY_CONFIG_FILE_NAME));
+            }
+            m_Data = data ?? new ConfigData();
+            ApplyDefaults();
+            Save();
+        }
+
+        /// <summary>
+        /// 导入旧版 ReaderMe.xml 中的设置与阅读记录
+        /// </summary>
+        private static ConfigData ImportLegacyXml(string xmlPath)
+        {
+            if (!File.Exists(xmlPath))
+            {
+                return null;
+            }
+            try
+            {
+                XMLHelper xml = new XMLHelper(xmlPath);
+                ConfigData data = new ConfigData();
+                data.LogPath = xml.ReadString("LogPath", "");
+                data.Width = xml.ReadInteger("Width", 0);
+                data.Height = xml.ReadInteger("Height", 0);
+                data.Top = xml.ReadInteger("Top", 0);
+                data.Left = xml.ReadInteger("Left", 0);
+                data.MiniWidth = xml.ReadInteger("MiniWidth", 0);
+                data.MiniTop = xml.ReadInteger("MiniTop", 0);
+                data.MiniLeft = xml.ReadInteger("MiniLeft", 0);
+                data.Opacity = xml.ReadInteger("Opacity", 0);
+                data.IsDebug = xml.ReadInteger("IsDebug", 0);
+                data.WordWrap = xml.ReadInteger("WordWrap", 0);
+                data.NormalAutoScrollInterval = xml.ReadInteger("NormalAutoScrollInterval", Constants.DEFAULT_AUTOSCROLL_INTERVAL);
+                data.NormalAutoScrollRows = xml.ReadInteger("NormalAutoScrollRows", Constants.DEFAULT_AUTOSCROLL_ROWS);
+                data.MiniAutoScrollInterval = xml.ReadInteger("MiniAutoScrollInterval", Constants.DEFAULT_AUTOSCROLL_INTERVAL);
+                data.MiniAutoScrollRows = xml.ReadInteger("MiniAutoScrollRows", Constants.DEFAULT_AUTOSCROLL_ROWS);
+                data.FontName = xml.ReadString("FontName", "NSimSun");
+                data.FontSize = xml.ReadInteger("FontSize", 12);
+                data.ReadOnly = xml.ReadInteger("ReadOnly", 1) == 1;
+                data.BackColor = xml.ReadInteger("BackColor", unchecked((int)0xFFFFFFFF));
+                data.Files = xml.GetAllNodeValues<FileInformation>(Constants.XPATH);
+                return data;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 
         /// <summary>
-        /// 从配置文件中读取配置信息
+        /// 补全缺失或无效的设置值
         /// </summary>
-        private void ReadConig() //从文件中读取设置信息
+        private void ApplyDefaults()
         {
-            //日志路径
-            m_LogPath = m_Xml.ReadString("LogPath", "");
-            if (m_LogPath.Equals(""))
+            if (string.IsNullOrEmpty(m_Data.LogPath))
             {
-                m_LogPath = Directory.GetCurrentDirectory() + "\\LOG";
-                m_Xml.WriteString("LogPath", m_LogPath);
+                m_Data.LogPath = Path.Combine(Directory.GetCurrentDirectory(), "LOG");
             }
-            ReadWindowSize(out m_Width, "Width", 166);
-            ReadWindowSize(out m_Height, "Height", 166);
             Rect screenArea = SystemParameters.WorkArea;
-            ReadWindowSize(out m_Top, "Top", (int)(screenArea.Height - m_Height) / 2);
-            ReadWindowSize(out m_Left, "Left", (int)(screenArea.Width - m_Width) / 2);
-            ReadWindowSize(out m_MiniWidth, "MiniWidth", 150);
-            ReadWindowSize(out m_MiniTop, "MiniTop", 0);
-            ReadWindowSize(out m_MiniLeft, "MiniLeft", 0);
+            if (m_Data.Width <= 0) m_Data.Width = 166;
+            if (m_Data.Height <= 0) m_Data.Height = 166;
+            if (m_Data.Top == 0) m_Data.Top = (int)(screenArea.Height - m_Data.Height) / 2;
+            if (m_Data.Left == 0) m_Data.Left = (int)(screenArea.Width - m_Data.Width) / 2;
+            if (m_Data.MiniWidth <= 0) m_Data.MiniWidth = 150;
+            if (m_Data.Opacity <= 0) m_Data.Opacity = 20;
+            if (m_Data.Opacity > 100) m_Data.Opacity = 100;
+            if (m_Data.IsDebug != 0 && m_Data.IsDebug != 1) m_Data.IsDebug = 1;
+            if (m_Data.WordWrap != 0 && m_Data.WordWrap != 1) m_Data.WordWrap = 0;
+            if (m_Data.NormalAutoScrollInterval <= 0) m_Data.NormalAutoScrollInterval = Constants.DEFAULT_AUTOSCROLL_INTERVAL;
+            if (m_Data.NormalAutoScrollRows <= 0) m_Data.NormalAutoScrollRows = Constants.DEFAULT_AUTOSCROLL_ROWS;
+            if (m_Data.MiniAutoScrollInterval <= 0) m_Data.MiniAutoScrollInterval = Constants.DEFAULT_AUTOSCROLL_INTERVAL;
+            if (m_Data.MiniAutoScrollRows <= 0) m_Data.MiniAutoScrollRows = Constants.DEFAULT_AUTOSCROLL_ROWS;
+            if (string.IsNullOrEmpty(m_Data.FontName)) m_Data.FontName = "NSimSun";
+            if (m_Data.FontSize <= 0) m_Data.FontSize = 12;
+            if (m_Data.Files == null) m_Data.Files = new List<FileInformation>();
+            m_Data.Files.RemoveAll(f => f == null || string.IsNullOrEmpty(f.Path));
+        }
 
-            m_opacity = m_Xml.ReadInteger("Opacity", 0);
-            if (0 >= m_opacity)
+        /// <summary>
+        /// 写入配置文件
+        /// </summary>
+        public void Save()
+        {
+            try
             {
-                m_opacity = 20;
-                m_Xml.WriteInteger("Opacity", m_opacity);
+                string tempPath = m_FilePath + ".tmp";
+                File.WriteAllText(tempPath, JsonSerializer.Serialize(m_Data, JsonOptions));
+                File.Move(tempPath, m_FilePath, true);
             }
-            else if(m_opacity > 100)
+            catch (IOException)
             {
-                m_opacity = 100;
-                m_Xml.WriteInteger("Opacity", m_opacity);
+                // 配置写入失败不影响阅读
             }
-            m_IsDebug = m_Xml.ReadInteger("IsDebug", 0);
-            if ((m_IsDebug != 0) && (m_IsDebug != 1))
+            catch (UnauthorizedAccessException)
             {
-                m_IsDebug = 1;
-                m_Xml.WriteInteger("IsDebug", m_IsDebug);
             }
-            m_WordWrap = m_Xml.ReadInteger("WordWrap", 0);
-            if ((m_WordWrap != 0) && (m_WordWrap != 1))
-            {
-                m_WordWrap = 0;
-                m_Xml.WriteInteger("WordWrap", m_WordWrap);
-            }
-            m_NormalAutoScrollInterval = m_Xml.ReadInteger("NormalAutoScrollInterval", Constants.DEFAULT_AUTOSCROLL_INTERVAL);
-            m_NormalAutoScrollRows = m_Xml.ReadInteger("NormalAutoScrollRows", Constants.DEFAULT_AUTOSCROLL_ROWS);
-            m_MiniAutoScrollInterval = m_Xml.ReadInteger("MiniAutoScrollInterval", Constants.DEFAULT_AUTOSCROLL_INTERVAL);
-            m_MiniAutoScrollRows = m_Xml.ReadInteger("MiniAutoScrollRows", Constants.DEFAULT_AUTOSCROLL_ROWS);
-            m_FontName = m_Xml.ReadString("FontName", "NSimSun");
-            m_FontSize = m_Xml.ReadInteger("FontSize", 12);
-            m_ReadOnly = m_Xml.ReadInteger("ReadOnly", 1);
-            m_BackColor = m_Xml.ReadInteger("BackColor", unchecked((int)0xFFFFFFFF));
-            m_FileInfoList =  m_Xml.GetAllNodeValues<FileInformation>(Constants.XPATH);
         }
 
         /// <summary>
@@ -387,7 +400,7 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         public void Refresh()
         {
-            ReadConig();
+            Load();
         }
 
         /// <summary>
@@ -467,7 +480,7 @@ namespace GPSoft.Tools.ReaderMe.Model
             {
                 this.m_FileInfoList.Add(file);
             }
-            m_Xml.SetAllNodeValues(Constants.XPATH, m_FileInfoList, "MD5");
+            Save();
         }
 
         /// <summary>
@@ -477,7 +490,7 @@ namespace GPSoft.Tools.ReaderMe.Model
         public void RemoveFile(FileInformation file)
         {
             this.m_FileInfoList.Remove(file);
-            m_Xml.RemoveNode(Constants.XPATH, file, "MD5");
+            Save();
         }
         
         /// <summary>
@@ -486,9 +499,8 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// <param name="index">索引值（索引从0开始）</param>
         public void RemoveFile(int index)
         {
-            FileInformation file = new FileInformation(m_FileInfoList[index]);
             this.m_FileInfoList.RemoveAt(index);
-            m_Xml.RemoveNode(Constants.XPATH, file, "MD5");
+            Save();
         }
 
  

@@ -15,8 +15,6 @@ namespace GPSoft.Tools.ReaderMe.Common
     {
         #region 公有变量
 
-        public static Configurations Config = Configurations.GetInstance();
-
         /// <summary>
         /// 系统当前的 ANSI 编码（如简体中文系统下为 GBK）。
         /// .NET Framework 中的 Encoding.Default 即为此编码，
@@ -30,6 +28,9 @@ namespace GPSoft.Tools.ReaderMe.Common
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             return Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.ANSICodePage);
         }
+
+        // 必须在 AnsiEncoding 之后初始化：读取配置时会用到 AnsiEncoding
+        public static Configurations Config = Configurations.GetInstance();
 
         #endregion
 
