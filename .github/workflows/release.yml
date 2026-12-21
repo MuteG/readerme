@@ -1,20 +1,31 @@
 # 推送 v 开头的 Tag（如 v2.1.0）时，编译单文件 ReaderMe.exe 并发布到 GitHub Releases。
 # 用法：git tag v2.1.0 && git push origin v2.1.0
+# 也可以在 Actions 页面手动运行，为已有的 Tag 重新发布。
 name: Release
 
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 Tag（如 v2.1.0）'
+        required: true
 
 permissions:
   contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -23,10 +34,11 @@ jobs:
       - name: 检查 Tag 与程序版本号一致
         shell: pwsh
         run: |
-          $tag = '${{ github.ref_name }}'
+          $tag = $env:TAG
           $version = $tag.TrimStart('v')
           $info = Get-Content 'ReaderMe/Properties/AssemblyInfo.cs' -Raw
-          if ($info -notmatch 'AssemblyVersion\("([^"]+)"\)') { throw '找不到 AssemblyVersion' }
+          # 只看行首的特性，跳过注释里的示例 // [assembly: AssemblyVersion("1.0.*")]
+          if ($info -notmatch '(?m)^\s*\[assembly:\s*AssemblyVersion\("([^"]+)"\)') { throw '找不到 AssemblyVersion' }
           if ($Matches[1] -ne $version) {
             throw "Tag $tag 与 AssemblyInfo.cs 中的版本号 $($Matches[1]) 不一致，请先修改版本号再打 Tag。"
           }
@@ -37,7 +49,7 @@ jobs:
       - name: 打包
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $version = $env:TAG.TrimStart('v')
           $zip = "ReaderMe-$version-win-x64.zip"
           Compress-Archive -Path publish\ReaderMe.exe -DestinationPath $zip
           "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
@@ -45,7 +57,7 @@ jobs:
       - name: 从发布履历生成说明
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $version = $env:TAG.TrimStart('v')
           $lines = Get-Content 'ReaderMe/Resources/ReleaseHistory.txt' -Encoding utf8
           $notes = @()
           $inSection = $false
@@ -68,5 +80,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create '${{ github.ref_name }}' publish\ReaderMe.exe $env:ZIP `
-            --title "ReaderMe ${{ github.ref_name }}" --notes-file release-notes.md
+          gh release create $env:TAG publish\ReaderMe.exe $env:ZIP `
+            --title "ReaderMe $env:TAG" --notes-file release-notes.md --repo ${{ github.repository }}
