@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 仅用于字体、颜色两个系统通用对话框（WPF 没有内置对应控件） -->
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>GPSoft.Tools.ReaderMe</RootNamespace>
     <AssemblyName>ReaderMe</AssemblyName>
@@ -12,14 +14,12 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
-    <!-- 窗体 resx 中含有图标等二进制资源 -->
-    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
     <!-- 允许在非 Windows 系统上编译（运行仍需 Windows） -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Resources.Extensions" Version="10.0.1" />
+    <Resource Include="Clipboard2.ico" />
   </ItemGroup>
 
   <ItemGroup>

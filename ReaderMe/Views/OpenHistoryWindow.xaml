@@ -1,0 +1,47 @@
+<Window x:Class="GPSoft.Tools.ReaderMe.Views.OpenHistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="管理打开历史"
+        Style="{StaticResource DialogWindowStyle}"
+        Width="320" Height="320"
+        MinWidth="240" MinHeight="160"
+        WindowStartupLocation="CenterOwner"
+        Loaded="Window_Loaded">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="6">
+            <CheckBox x:Name="cbxCheckAll" Content="全选" VerticalAlignment="Center" Click="CbxCheckAll_Click" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="删除" Width="72" Height="23" Margin="0,0,6,0" Click="BtnDelete_Click" />
+                <Button Content="关闭" Width="72" Height="23" IsCancel="True" Click="BtnClose_Click" />
+            </StackPanel>
+        </DockPanel>
+        <ListView x:Name="lsvOpenHistory" SelectionMode="Single">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="{x:Type ListViewItem}">
+                    <Setter Property="ToolTip" Value="{Binding ToolTipText}" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Width="28">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="文件名" Width="190" DisplayMemberBinding="{Binding FileName}" />
+                    <GridViewColumn Header="文件状态" Width="70" DisplayMemberBinding="{Binding Status}" />
+                </GridView>
+            </ListView.View>
+            <ListView.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="打开文件所在文件夹" Click="MenuOpenFolder_Click" />
+                    <MenuItem Header="文件重命名" Click="MenuFileRename_Click" />
+                    <Separator />
+                    <MenuItem Header="选中所有不存在的文件" Click="MenuSelectAllNotExistFile_Click" />
+                </ContextMenu>
+            </ListView.ContextMenu>
+        </ListView>
+    </DockPanel>
+</Window>

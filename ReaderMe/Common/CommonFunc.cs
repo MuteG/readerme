@@ -2,9 +2,10 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text;
-using System.Windows.Forms;
+using System.Windows.Input;
+using System.Windows.Threading;
+using GPSoft.Tools.ReaderMe.Controller;
 using GPSoft.Tools.ReaderMe.Helper;
 using GPSoft.Tools.ReaderMe.Model;
 
@@ -35,9 +36,8 @@ namespace GPSoft.Tools.ReaderMe.Common
         #region 私有变量
 
         private static FileInformation _ActiveFile;
-        private static RichTextBox _RichTextBox;
         private static FindStatus _FindStatus;
-        private static Timer timer = new Timer();
+        private static DispatcherTimer timer = new DispatcherTimer();
         private static Hotkey hotKey = new Hotkey();
 
         private static bool _AutoScroll;
@@ -45,7 +45,7 @@ namespace GPSoft.Tools.ReaderMe.Common
 
         private static Dictionary<string, int> _DictHotKey = new Dictionary<string, int>();
         private static Dictionary<string, string> _DictMenuToEncoding = new Dictionary<string, string>();
-        private static Dictionary<string, string> _DictEncodingToMenu = new Dictionary<string, string>(); 
+        private static Dictionary<string, string> _DictEncodingToMenu = new Dictionary<string, string>();
 
         #endregion
 
@@ -61,13 +61,9 @@ namespace GPSoft.Tools.ReaderMe.Common
         }
 
         /// <summary>
-        /// 设置或者获取当前窗口中的RichTextBox对象
+        /// 设置或者获取主窗口文本框的控制器
         /// </summary>
-        public static RichTextBox RichTextBox
-        {
-            get { return CommonFunc._RichTextBox; }
-            set { CommonFunc._RichTextBox = value; }
-        }
+        public static TextBoxController TextController { get; set; }
 
         /// <summary>
         /// 设置或者获取查询状态类的实例
@@ -79,8 +75,6 @@ namespace GPSoft.Tools.ReaderMe.Common
                 if (null == _FindStatus)
                 {
                     _FindStatus = new FindStatus();
-                    _FindStatus.StartIndex = _RichTextBox.SelectionStart;
-                    _FindStatus.EndIndex = _RichTextBox.Text.Length - 1;
                 }
                 return _FindStatus;
             }
@@ -114,9 +108,9 @@ namespace GPSoft.Tools.ReaderMe.Common
         }
 
         /// <summary>
-        /// 获取Timer实例
+        /// 获取自动滚动用的计时器
         /// </summary>
-        public static Timer Timer
+        public static DispatcherTimer Timer
         {
             get { return CommonFunc.timer; }
         }
@@ -143,210 +137,68 @@ namespace GPSoft.Tools.ReaderMe.Common
         public static Dictionary<string, string> DictEncodingToMenu
         {
             get { return CommonFunc._DictEncodingToMenu; }
-        } 
+        }
 
         #endregion
-
-        #region WinAPI引用
-
-        [DllImport("User32.dll", EntryPoint = "SendMessage")]
-        public static extern int SendMessage(
-            IntPtr hWnd,    // handle to destination window
-            int Msg,        // message
-            int wParam,     // first message parameter
-            int lParam      // second message parameter
-            );
-
-        [DllImport("user32.dll")]
-        public static extern bool ReleaseCapture(); 
-
-        #endregion
-
-        public static void ScrollDown(IntPtr richTextBoxHandle)
-        {
-            //if (IsMiniStatus)
-            //{
-            //    SendMessage(richTextBoxHandle, Constants.WIN_MESSAGE_WS_VSCROLL, Constants.WIN_PARAM_SB_LINEDOWN, 0x0);
-            //}
-            //else
-            //{
-            //    int currentLine = RichTextBox.GetLineFromCharIndex(RichTextBox.GetCharIndexFromPosition(new System.Drawing.Point(0, 0)));
-            //    int autoScrollRows = IsMiniStatus ? config.MiniAutoScrollRows : config.NormalAutoScrollRows;
-            //    int targetIndex = Math.Min(RichTextBox.GetFirstCharIndexFromLine(currentLine + autoScrollRows),
-            //                               RichTextBox.GetFirstCharIndexFromLine(RichTextBox.Lines.Length - 1));
-            //    RichTextBox.SelectionStart = targetIndex;
-            //    RichTextBox.ScrollToCaret();
-            //}
-            int currentLine = RichTextBox.GetLineFromCharIndex(RichTextBox.GetCharIndexFromPosition(new System.Drawing.Point(0, 0)));
-            int autoScrollRows = IsMiniStatus ? Config.MiniAutoScrollRows : Config.NormalAutoScrollRows;
-            int targetIndex = Math.Min(RichTextBox.GetFirstCharIndexFromLine(currentLine + autoScrollRows),
-                                       RichTextBox.GetFirstCharIndexFromLine(RichTextBox.Lines.Length - 1));
-            RichTextBox.SelectionStart = targetIndex;
-            RichTextBox.SelectionLength = 1;
-            RichTextBox.ScrollToCaret();
-            RichTextBox.SelectionLength = 0;
-        }
-
-        public static void ScrollUp(IntPtr richTextBoxHandle)
-        {
-            if (IsMiniStatus)
-            {
-                SendMessage(richTextBoxHandle, Constants.WIN_MESSAGE_WS_VSCROLL, Constants.WIN_PARAM_SB_LINEUP, 0x0);
-            }
-            else
-            {
-                int currentLine = RichTextBox.GetLineFromCharIndex(RichTextBox.GetCharIndexFromPosition(new System.Drawing.Point(0, 0)));
-                int autoScrollRows = IsMiniStatus ? Config.MiniAutoScrollRows : Config.NormalAutoScrollRows;
-                int targetIndex = Math.Max(RichTextBox.GetFirstCharIndexFromLine(currentLine - autoScrollRows),
-                                           0);
-                RichTextBox.SelectionStart = targetIndex;
-                RichTextBox.SelectionLength = 1;
-                RichTextBox.ScrollToCaret();
-                RichTextBox.SelectionLength = 0;
-            }
-        }
-
-        public static void ScrollLeft(IntPtr richTextBoxHandle)
-        {
-            SendMessage(richTextBoxHandle, Constants.WIN_MESSAGE_WS_VSCROLL, Constants.WIN_PARAM_SB_LINELEFT, 0x0);
-        }
-
-        public static void ScrollRight(IntPtr richTextBoxHandle)
-        {
-            SendMessage(richTextBoxHandle, Constants.WIN_MESSAGE_WS_VSCROLL, Constants.WIN_PARAM_SB_LINERIGHT, 0x0);
-        }
-
-        /// <summary>
-        /// 利用WinAPI移动指定窗口
-        /// </summary>
-        /// <param name="formHandle">窗口句柄</param>
-        public static void MoveWindow(IntPtr formHandle)
-        {
-            ReleaseCapture();
-            SendMessage(formHandle, 
-                Constants.WIN_MESSAGE_WM_SYSCOMMAND,
-                Constants.WIN_PARAM_HTCAPTION + Constants.WIN_PARAM_SC_MOVE,
-                0x0);
-        }
-
-        /// <summary>
-        /// 利用WinAPI改变指定窗口大小
-        /// </summary>
-        /// <param name="formHandle">窗口句柄</param>
-        public static void ResizeWindow(IntPtr formHandle)
-        {
-            ReleaseCapture();
-            SendMessage(formHandle,
-                Constants.WIN_MESSAGE_WM_SYSCOMMAND,
-                //Consts.WIN_PARAM_HTCAPTION | Consts.WIN_PARAM_SC_SIZE,
-                0xF002,
-                0x0);
-        }
 
         private CommonFunc() { }
 
         /// <summary>
         /// 初始化
         /// </summary>
-        public static void Init()
+        /// <param name="hotKeyWindowHandle">接收系统热键消息的窗口句柄</param>
+        public static void Init(IntPtr hotKeyWindowHandle)
         {
+            _DictEncodingToMenu.Clear();
             _DictEncodingToMenu.Add(Constants.ENCODE_BIG_UNICODE, Constants.ENCODE_MENU_BIG_UNICODE);
             _DictEncodingToMenu.Add(Constants.ENCODE_UNICODE, Constants.ENCODE_MENU_UNICODE);
             _DictEncodingToMenu.Add(Constants.ENCODE_UTF8, Constants.ENCODE_MENU_UTF8);
             _DictEncodingToMenu.Add(Constants.ENCODE_GB2312, Constants.ENCODE_MENU_GB2312);
             _DictEncodingToMenu.Add(Constants.ENCODE_SHIFT_JIS, Constants.ENCODE_MENU_SHIFT_JIS);
 
+            _DictMenuToEncoding.Clear();
             _DictMenuToEncoding.Add(Constants.ENCODE_MENU_BIG_UNICODE, Constants.ENCODE_BIG_UNICODE);
             _DictMenuToEncoding.Add(Constants.ENCODE_MENU_UNICODE, Constants.ENCODE_UNICODE);
             _DictMenuToEncoding.Add(Constants.ENCODE_MENU_UTF8, Constants.ENCODE_UTF8);
             _DictMenuToEncoding.Add(Constants.ENCODE_MENU_GB2312, Constants.ENCODE_GB2312);
             _DictMenuToEncoding.Add(Constants.ENCODE_MENU_SHIFT_JIS, Constants.ENCODE_SHIFT_JIS);
 
-            // 系统热键
-            //hotKey.HWnd = _RichTextBox.FindForm().Handle;
-            //_DictHotKey.Add(Consts.HASH_KEY_HOT_KEY_HIDE, hotKey.RegisterHotKey(Keys.D1, Hotkey.KeyFlags.MOD_ALT));
-            //_DictHotKey.Add(Consts.HASH_KEY_HOT_KEY_SHOW, hotKey.RegisterHotKey(Keys.D2, Hotkey.KeyFlags.MOD_ALT));
-            //_DictHotKey.Add(Consts.HASH_KEY_HOT_KEY_UP, hotKey.RegisterHotKey(Keys.Up, Hotkey.KeyFlags.MOD_ALT));
-            //_DictHotKey.Add(Consts.HASH_KEY_HOT_KEY_DOWN, hotKey.RegisterHotKey(Keys.Down, Hotkey.KeyFlags.MOD_ALT));
-            //_DictHotKey.Add(Consts.HASH_KEY_HOT_KEY_LEFT, hotKey.RegisterHotKey(Keys.Left, Hotkey.KeyFlags.MOD_ALT));
-            //_DictHotKey.Add(Consts.HASH_KEY_HOT_KEY_RIGHT, hotKey.RegisterHotKey(Keys.Right, Hotkey.KeyFlags.MOD_ALT));
-            ReRegisterHotKey();
-            hotKey.OnHotkey += new HotkeyEventHandler(hotKey_OnHotkey);
+            // 系统热键（WPF 窗口切换边框样式时句柄不变，因此只需注册一次）
+            _DictHotKey.Clear();
+            hotKey.HWnd = hotKeyWindowHandle;
+            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_HIDE, hotKey.RegisterHotKey(Key.D1, Hotkey.KeyFlags.MOD_ALT));
+            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_SHOW, hotKey.RegisterHotKey(Key.D2, Hotkey.KeyFlags.MOD_ALT));
+            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_UP, hotKey.RegisterHotKey(Key.Up, Hotkey.KeyFlags.MOD_ALT));
+            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_DOWN, hotKey.RegisterHotKey(Key.Down, Hotkey.KeyFlags.MOD_ALT));
+            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_LEFT, hotKey.RegisterHotKey(Key.Left, Hotkey.KeyFlags.MOD_ALT));
+            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_RIGHT, hotKey.RegisterHotKey(Key.Right, Hotkey.KeyFlags.MOD_ALT));
 
             // 自动滚动
-            timer.Interval = Config.NormalAutoScrollInterval * 1000;
-            timer.Tick += new System.EventHandler(timer1_Tick);
+            timer.Interval = TimeSpan.FromSeconds(Math.Max(1, Config.NormalAutoScrollInterval));
 
             _IsMiniStatus = false;
         }
 
-        public static void ReRegisterHotKey()
+        /// <summary>
+        /// 判断热键 ID 是否对应指定的热键
+        /// </summary>
+        public static bool IsHotKey(int hotKeyID, string hotKeyName)
         {
-            _DictHotKey.Clear();
-            hotKey.HWnd = _RichTextBox.FindForm().Handle;
-            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_HIDE, hotKey.RegisterHotKey(Keys.D1, Hotkey.KeyFlags.MOD_ALT));
-            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_SHOW, hotKey.RegisterHotKey(Keys.D2, Hotkey.KeyFlags.MOD_ALT));
-            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_UP, hotKey.RegisterHotKey(Keys.Up, Hotkey.KeyFlags.MOD_ALT));
-            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_DOWN, hotKey.RegisterHotKey(Keys.Down, Hotkey.KeyFlags.MOD_ALT));
-            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_LEFT, hotKey.RegisterHotKey(Keys.Left, Hotkey.KeyFlags.MOD_ALT));
-            _DictHotKey.Add(Constants.HASH_KEY_HOT_KEY_RIGHT, hotKey.RegisterHotKey(Keys.Right, Hotkey.KeyFlags.MOD_ALT));
+            int id;
+            return _DictHotKey.TryGetValue(hotKeyName, out id) && id == hotKeyID;
         }
 
-        private static void timer1_Tick(object sender, EventArgs e)
+        /// <summary>
+        /// 获得编码对应的菜单名，未知编码返回编码名本身
+        /// </summary>
+        public static string GetEncodingMenuName(string encodingName)
         {
-            CommonFunc.ScrollDown(_RichTextBox.Handle);
-        }
-
-        // 系统热键响应
-        private static void hotKey_OnHotkey(int HotKeyID)
-        {
-            if (HotKeyID == _DictHotKey[Constants.HASH_KEY_HOT_KEY_HIDE])
+            string menuName;
+            if (!string.IsNullOrEmpty(encodingName) && _DictEncodingToMenu.TryGetValue(encodingName, out menuName))
             {
-                if (!_IsMiniStatus)
-                {
-                    if (CommonFunc.AutoScroll && timer.Enabled)
-                    {
-                        timer.Stop();
-                    }
-                    _RichTextBox.FindForm().Hide();
-                }
-                else
-                {
-                    _RichTextBox.FindForm().Opacity = 0;
-                }
+                return menuName;
             }
-            else if (HotKeyID == _DictHotKey[Constants.HASH_KEY_HOT_KEY_SHOW])
-            {
-                if (!_IsMiniStatus)
-                {
-                    _RichTextBox.FindForm().Show();
-                    if (CommonFunc.AutoScroll && !timer.Enabled)
-                    {
-                        timer.Start();
-                    }
-                }
-                else
-                {
-                    _RichTextBox.FindForm().Opacity = (double)CommonFunc.Config.Opacity / 100;
-                    _RichTextBox.FindForm().Activate();
-                }
-            }
-            else if (HotKeyID == _DictHotKey[Constants.HASH_KEY_HOT_KEY_UP])
-            {
-                CommonFunc.ScrollUp(_RichTextBox.Handle);
-            }
-            else if (HotKeyID == _DictHotKey[Constants.HASH_KEY_HOT_KEY_DOWN])
-            {
-                CommonFunc.ScrollDown(_RichTextBox.Handle);
-            }
-            else if (HotKeyID == _DictHotKey[Constants.HASH_KEY_HOT_KEY_LEFT])
-            {
-                CommonFunc.ScrollLeft(_RichTextBox.Handle);
-            }
-            else if (HotKeyID == _DictHotKey[Constants.HASH_KEY_HOT_KEY_RIGHT])
-            {
-                CommonFunc.ScrollRight(_RichTextBox.Handle);
-            }
+            return encodingName;
         }
 
         public static FileInformation CheckFileMD5(FileInformation newFile, List<FileInformation> existFiles)
@@ -429,97 +281,6 @@ namespace GPSoft.Tools.ReaderMe.Common
                 return AnsiEncoding;
             }
         }
-
-        #endregion
-
-        #region 字符串查找
-
-        /// <summary>
-        /// 查找匹配到的下一个字符串
-        /// </summary>
-        public static void FindRichTextBoxString()
-        {
-            if (!string.IsNullOrEmpty(FindStatus.SelectedString))
-            {
-                if (_FindStatus.Reverse)
-                {
-                    _FindStatus.StartIndex = 0;
-                    _FindStatus.EndIndex = _RichTextBox.SelectionStart;
-                }
-                else
-                {
-                    _FindStatus.StartIndex = 0 == _RichTextBox.SelectionLength ? _RichTextBox.SelectionStart : _RichTextBox.SelectionStart + _RichTextBox.SelectionLength;
-                    _FindStatus.EndIndex = _RichTextBox.Text.Length;
-                }
-
-                if (_FindStatus.StartIndex != _FindStatus.EndIndex)
-                {
-                    _RichTextBox.Find(_FindStatus.SelectedString, _FindStatus.StartIndex, _FindStatus.EndIndex, _FindStatus.BoxFinds);
-                }
-                _RichTextBox.FindForm().Activate();
-            }
-        }
-
-        /// <summary>
-        /// 统计所有匹配的字符串个数
-        /// </summary>
-        /// <returns></returns>
-        public static int FindRichTextBoxStringCount()
-        {
-            return HighLightAllFindedString(System.Drawing.Color.White);
-        }
-
-        /// <summary>
-        /// 高亮显示所有匹配的字符串
-        /// </summary>
-        public static void HighLightAllFindedString()
-        {
-            HighLightAllFindedString(System.Drawing.Color.LimeGreen);
-        }
-
-        /// <summary>
-        /// 取消所有高亮的字符串
-        /// </summary>
-        public static void ClearAllHighLightString()
-        {
-            HighLightAllFindedString(System.Drawing.Color.White);
-        }
-
-        /// <summary>
-        /// 利用指定颜色高亮显示查找到的所有匹配的字符串
-        /// </summary>
-        /// <param name="color">高亮颜色</param>
-        /// <returns>匹配到的字符串个数</returns>
-        private static int HighLightAllFindedString(System.Drawing.Color color)
-        {
-            int result = 0;
-            if (!string.IsNullOrEmpty(FindStatus.SelectedString))
-            {
-                int startIndex = 0;
-                int endIndex = _RichTextBox.Text.Length;
-                while (-1 != _RichTextBox.Find(_FindStatus.SelectedString, startIndex, endIndex, _FindStatus.BoxFinds))
-                {
-                    if (_FindStatus.Reverse)
-                    {
-                        endIndex = _RichTextBox.SelectionStart;
-                    }
-                    else
-                    {
-                        startIndex = _RichTextBox.SelectionStart + _RichTextBox.SelectionLength;
-                    }
-                    result++;
-                    _RichTextBox.SelectionBackColor = color;
-                    if (startIndex == endIndex)
-                    {
-                        break;
-                    }
-                }
-                _RichTextBox.SelectionStart = FindStatus.StartIndex;
-                _RichTextBox.SelectionLength = 0;
-                _RichTextBox.ScrollToCaret();
-            }
-            return result;
-        } 
 
         #endregion
     }
