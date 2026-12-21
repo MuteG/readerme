@@ -179,6 +179,39 @@ namespace GPSoft.Tools.ReaderMe.Controller
             return windowStart + localIndex;
         }
 
+        /// <summary>
+        /// 获取全文长度（加载中时为已加载部分的长度）
+        /// </summary>
+        public int TextLength
+        {
+            get { return GetTotalLength(); }
+        }
+
+        /// <summary>
+        /// 获得全文中指定位置所在的行（只在文本框当前显示的范围内有效）
+        /// </summary>
+        /// <param name="index">全文中的位置</param>
+        /// <param name="lineStart">该行行首在全文中的位置</param>
+        /// <returns>该行的文字，位置不在显示范围内时返回 null</returns>
+        public string GetLineAt(int index, out int lineStart)
+        {
+            string text = textBox.Text;
+            int local = index - windowStart;
+            lineStart = index;
+            if (local < 0 || local > text.Length)
+            {
+                return null;
+            }
+            int start = local == 0 ? 0 : text.LastIndexOf('\n', local - 1) + 1;
+            int end = text.IndexOf('\n', local);
+            if (end < 0)
+            {
+                end = text.Length;
+            }
+            lineStart = windowStart + start;
+            return text.Substring(start, end - start);
+        }
+
         private int GetTotalLength()
         {
             return document.Length - (windowEnd - windowStart) + textBox.Text.Length;
@@ -227,6 +260,8 @@ namespace GPSoft.Tools.ReaderMe.Controller
                             case MessageBoxResult.Yes:
                                 foreach (FileInformation info in existFiles)
                                 {
+                                    // 章节信息按 MD5 保存，跟随新的 MD5
+                                    ChapterStore.Rename(info.MD5, newFile.MD5);
                                     info.MD5 = newFile.MD5;
                                 }
                                 CommonFunc.ActiveFile = existFiles[0];
