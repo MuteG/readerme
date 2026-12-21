@@ -44,11 +44,26 @@ namespace GPSoft.Tools.ReaderMe.Helper
         }
 
         /// <summary>
+        /// 把行号限制在文本框现有的行数内（行数为 0 或行号无效时返回 -1）。
+        /// 刚替换完文本、还没重新排版时，GetFirstVisibleLineIndex 等可能返回旧文本的行号，
+        /// 直接传给 GetCharacterIndexFromLineIndex 会抛出 ArgumentOutOfRangeException
+        /// </summary>
+        public static int ClampLineIndex(this TextBox textBox, int line)
+        {
+            int lineCount = textBox.LineCount;
+            if (line < 0 || lineCount <= 0)
+            {
+                return -1;
+            }
+            return Math.Min(line, lineCount - 1);
+        }
+
+        /// <summary>
         /// 获得第一个可见行的首字符索引
         /// </summary>
         public static int GetFirstVisibleCharIndex(this TextBox textBox)
         {
-            int line = textBox.GetFirstVisibleLineIndex();
+            int line = textBox.ClampLineIndex(textBox.GetFirstVisibleLineIndex());
             if (line < 0)
             {
                 return 0;
@@ -61,7 +76,7 @@ namespace GPSoft.Tools.ReaderMe.Helper
         /// </summary>
         public static int GetFirstVisibleLineEndIndex(this TextBox textBox)
         {
-            int line = textBox.GetFirstVisibleLineIndex();
+            int line = textBox.ClampLineIndex(textBox.GetFirstVisibleLineIndex());
             if (line < 0)
             {
                 return 0;
@@ -126,7 +141,7 @@ namespace GPSoft.Tools.ReaderMe.Helper
         /// </summary>
         public static void ScrollLines(this TextBox textBox, int rows)
         {
-            int first = textBox.GetFirstVisibleLineIndex();
+            int first = textBox.ClampLineIndex(textBox.GetFirstVisibleLineIndex());
             if (first < 0)
             {
                 return;

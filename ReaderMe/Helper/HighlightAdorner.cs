@@ -87,8 +87,8 @@ namespace GPSoft.Tools.ReaderMe.Helper
             {
                 return;
             }
-            int firstLine = textBox.GetFirstVisibleLineIndex();
-            int lastLine = textBox.GetLastVisibleLineIndex();
+            int firstLine = textBox.ClampLineIndex(textBox.GetFirstVisibleLineIndex());
+            int lastLine = textBox.ClampLineIndex(textBox.GetLastVisibleLineIndex());
             if (firstLine < 0 || lastLine < 0)
             {
                 return;
