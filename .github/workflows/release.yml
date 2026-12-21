@@ -75,10 +75,26 @@ jobs:
           $notes += '运行需要 [.NET 10 桌面运行时](https://dotnet.microsoft.com/download/dotnet/10.0)（Windows x64）。'
           $notes -join "`n" | Out-File -FilePath release-notes.md -Encoding utf8
 
-      - name: 创建 Release
+      - name: 创建 Release（已在网页上创建时上传到该 Release）
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create $env:TAG publish\ReaderMe.exe $env:ZIP `
-            --title "ReaderMe $env:TAG" --notes-file release-notes.md --repo ${{ github.repository }}
+          $repo = '${{ github.repository }}'
+          gh release view $env:TAG --repo $repo --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            # 在 GitHub 网页上创建 Release 时会同时创建 Tag：把文件上传到已有的 Release
+            gh release upload $env:TAG publish\ReaderMe.exe $env:ZIP --clobber --repo $repo
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            $body = gh release view $env:TAG --repo $repo --json body --jq .body
+            if ([string]::IsNullOrWhiteSpace($body)) {
+              # 网页上没写说明时，用发布履历中的记录
+              gh release edit $env:TAG --notes-file release-notes.md --repo $repo
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+            }
+          } else {
+            $global:LASTEXITCODE = 0
+            gh release create $env:TAG publish\ReaderMe.exe $env:ZIP `
+              --title "ReaderMe $env:TAG" --notes-file release-notes.md --repo $repo
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
