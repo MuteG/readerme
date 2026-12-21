@@ -6,6 +6,7 @@ using System.Windows;
 using GPSoft.Tools.ReaderMe.Common;
 using GPSoft.Tools.ReaderMe.Helper;
 using GPSoft.Tools.ReaderMe.Model;
+using GPSoft.Tools.ReaderMe.Logging;
 using GPSoft.Tools.ReaderMe.Views;
 using Microsoft.Win32;
 
@@ -123,6 +124,7 @@ namespace GPSoft.Tools.ReaderMe.Controller
                 }
                 catch (Exception ex)
                 {
+                    AppLog.Error(ex, "读取目录时发生了错误。");
                     // 文件损坏时不自动抽取，以免覆盖它
                     statusText = "读取目录失败：" + ex.Message;
                     ChaptersChanged?.Invoke(this, EventArgs.Empty);
@@ -365,6 +367,7 @@ namespace GPSoft.Tools.ReaderMe.Controller
             }
             catch (Exception ex)
             {
+                AppLog.Error(ex, "导入目录时发生了错误。");
                 MessageBox.Show(owner, "导入目录时发生了错误：" + ex.Message, "异常", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
@@ -405,6 +408,7 @@ namespace GPSoft.Tools.ReaderMe.Controller
             }
             catch (Exception ex)
             {
+                AppLog.Error(ex, "导出目录时发生了错误。");
                 MessageBox.Show(owner, "导出目录时发生了错误：" + ex.Message, "异常", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -463,6 +467,7 @@ namespace GPSoft.Tools.ReaderMe.Controller
             }
             catch (Exception ex)
             {
+                AppLog.Error(ex, "保存目录时发生了错误。");
                 MessageBox.Show(owner, "保存目录时发生了错误：" + ex.Message, "异常", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }

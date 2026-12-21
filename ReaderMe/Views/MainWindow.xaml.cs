@@ -13,6 +13,7 @@ using GPSoft.Tools.ReaderMe.Common;
 using GPSoft.Tools.ReaderMe.Controller;
 using GPSoft.Tools.ReaderMe.Helper;
 using GPSoft.Tools.ReaderMe.Model;
+using GPSoft.Tools.ReaderMe.Logging;
 using Microsoft.Win32;
 
 namespace GPSoft.Tools.ReaderMe.Views
@@ -619,6 +620,7 @@ namespace GPSoft.Tools.ReaderMe.Views
             }
             catch (Exception ex)
             {
+                AppLog.Error(ex, "去空行时发生了错误。");
                 MessageBox.Show(this, "去空行时发生了错误：" + ex.Message, "异常", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -1032,6 +1034,7 @@ namespace GPSoft.Tools.ReaderMe.Views
                 }
                 catch (Exception ex)
                 {
+                    AppLog.Error(ex, "读取文件时发生了错误。");
                     MessageBox.Show(this, "读取文件时发生了错误：" + ex.Message, "异常", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
                 ShowStatusBarText();
