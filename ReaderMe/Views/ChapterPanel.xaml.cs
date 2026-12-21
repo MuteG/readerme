@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using GPSoft.Tools.ReaderMe.Common;
 using GPSoft.Tools.ReaderMe.Controller;
 using GPSoft.Tools.ReaderMe.Model;
 
@@ -251,6 +252,11 @@ namespace GPSoft.Tools.ReaderMe.Views
                 suppressJump = false;
                 return;
             }
+            // 按住 Ctrl 或 Shift 是在多选，不跳转
+            if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0)
+            {
+                return;
+            }
             ChapterItem item = (sender as ListBoxItem)?.DataContext as ChapterItem;
             if (item != null)
             {
@@ -286,7 +292,7 @@ namespace GPSoft.Tools.ReaderMe.Views
                     e.Handled = true;
                     break;
                 case Key.Delete:
-                    controller?.Remove(item.Chapter);
+                    DeleteSelected();
                     e.Handled = true;
                     break;
                 case Key.F2:
@@ -340,7 +346,46 @@ namespace GPSoft.Tools.ReaderMe.Views
 
         private void MenuDelete_Click(object sender, RoutedEventArgs e)
         {
-            controller?.Remove(SelectedChapter);
+            DeleteSelected();
+        }
+
+        /// <summary>
+        /// 删除选中的章节（可多选）。删除后选中下一个章节，便于连续删除
+        /// </summary>
+        private void DeleteSelected()
+        {
+            if (controller == null || lstChapters.SelectedItems.Count == 0)
+            {
+                return;
+            }
+            List<Chapter> selected = new List<Chapter>();
+            int lastIndex = -1;
+            foreach (object obj in lstChapters.SelectedItems)
+            {
+                if (obj is ChapterItem item)
+                {
+                    selected.Add(item.Chapter);
+                    lastIndex = Math.Max(lastIndex, items.IndexOf(item));
+                }
+            }
+            Chapter following = lastIndex >= 0 && lastIndex + 1 < items.Count ? items[lastIndex + 1].Chapter : null;
+            controller.Remove(selected);
+            if (following != null && visibleItems.TryGetValue(following, out ChapterItem next))
+            {
+                lstChapters.SelectedItem = next;
+                lstChapters.ScrollIntoView(next);
+                FocusList();
+            }
+        }
+
+        private void MnuOperations_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            mnuItemInline.IsChecked = CommonFunc.Config.ChapterInlineTitles;
+        }
+
+        private void MenuInline_Click(object sender, RoutedEventArgs e)
+        {
+            CommonFunc.Config.ChapterInlineTitles = mnuItemInline.IsChecked;
         }
 
         private void MenuExtract_Click(object sender, RoutedEventArgs e)

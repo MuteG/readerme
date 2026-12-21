@@ -41,11 +41,12 @@
                 <Separator />
                 <MenuItem Header="智能去空行" Click="MenuSmartClearSpaceLine_Click" />
             </MenuItem>
-            <MenuItem Header="目录">
+            <MenuItem Header="目录" SubmenuOpened="MenuChapters_SubmenuOpened">
                 <MenuItem Header="显示目录" InputGestureText="Ctrl+L" Click="MenuShowChapters_Click" />
                 <MenuItem x:Name="mnuItemPinChapters" Header="固定目录面板" IsCheckable="True" Click="MenuPinChapters_Click" />
                 <Separator />
                 <MenuItem Header="自动抽取目录" Click="MenuExtractChapters_Click" />
+                <MenuItem x:Name="mnuItemInlineTitles" Header="识别行内标题" IsCheckable="True" Click="MenuInlineTitles_Click" />
                 <MenuItem Header="在当前位置添加章节" InputGestureText="Ctrl+K" Click="MenuAddChapter_Click" />
                 <Separator />
                 <MenuItem Header="导入目录…" Click="MenuImportChapters_Click" />

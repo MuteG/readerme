@@ -94,12 +94,49 @@ namespace GPSoft.Tools.ReaderMe.Helper
             public int End;
             public int Rank;
             public int Number;
+            // 在一行文字内部找到的标题
+            public bool Inline;
         }
+
+        // 行内标题：“第X卷/章/节…”出现在一行中间（标题与正文挤在一行、整本书没有换行等）
+        private static readonly Regex InlinePattern = new Regex(
+            @"第[ \t\u3000]*(?<num>" + AnyNum + @")[ \t\u3000]*(?<unit>[部卷册冊集篇章回话話节節])",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        // 行内标题中，紧跟在关键字后面时说明这不是标题的字（第三章节、第二回合、第一集团…）
+        private static readonly Dictionary<char, string> InlineExcludedNext = new Dictionary<char, string>
+        {
+            { '部', "分门队位长" },
+            { '卷', "子入" },
+            { '册', "子" },
+            { '冊', "子" },
+            { '集', "团體体合中市" },
+            { '篇', "幅文章" },
+            { '章', "节節程" },
+            { '回', "合家来去到答应头复" },
+            { '话', "题语筒" },
+            { '話', "題語" },
+            { '节', "课目日" },
+            { '節', "課目日" },
+        };
+
+        // 行内标题的标题文字最多取多少字（从关键字之后算起）
+        private const int InlineTitleMaxRest = 20;
 
         /// <summary>
         /// 从全文中抽取章节（按位置排序的平铺列表）
         /// </summary>
         public static List<Chapter> Extract(string text)
+        {
+            return Extract(text, true);
+        }
+
+        /// <summary>
+        /// 从全文中抽取章节（按位置排序的平铺列表）
+        /// </summary>
+        /// <param name="text">全文</param>
+        /// <param name="includeInline">是否识别夹在一行文字内部的“第X章”等标题</param>
+        public static List<Chapter> Extract(string text, bool includeInline)
         {
             List<Candidate> candidates = new List<Candidate>();
             if (string.IsNullOrEmpty(text))
@@ -120,12 +157,145 @@ namespace GPSoft.Tools.ReaderMe.Helper
                 {
                     candidates.Add(candidate);
                 }
+                else if (includeInline)
+                {
+                    FindInline(text, lineStart, lineEnd, candidates);
+                }
                 lineStart = lineEnd + 1;
             }
 
+            if (includeInline)
+            {
+                candidates = FilterInline(candidates);
+            }
             candidates = FilterKinds(candidates);
             candidates = RemoveDuplicates(text, candidates);
             return AssignLevels(candidates);
+        }
+
+        /// <summary>
+        /// 在一行文字内部查找“第X卷/章/节…”。不要求关键字前面是标点或空格；
+        /// 标题文字到空白、标点或 InlineTitleMaxRest 个字为止
+        /// </summary>
+        private static void FindInline(string text, int lineStart, int lineEnd, List<Candidate> candidates)
+        {
+            // 先用 IndexOf 快速跳过不含“第”的行
+            int first = text.IndexOf('第', lineStart, lineEnd - lineStart);
+            if (first < 0)
+            {
+                return;
+            }
+            Match match = InlinePattern.Match(text, first, lineEnd - first);
+            while (match.Success)
+            {
+                int unitEnd = match.Index + match.Length;
+                char unit = match.Groups["unit"].Value[0];
+                char next = unitEnd < lineEnd ? text[unitEnd] : '\n';
+                if (!(InlineExcludedNext.TryGetValue(unit, out string excluded) && excluded.IndexOf(next) >= 0))
+                {
+                    int titleEnd = FindInlineTitleEnd(text, unitEnd, lineEnd);
+                    string title = Spaces.Replace(text.Substring(match.Index, titleEnd - match.Index), " ")
+                        .TrimEnd(Separators.ToCharArray());
+                    candidates.Add(new Candidate
+                    {
+                        Title = title,
+                        Position = match.Index,
+                        End = titleEnd,
+                        Rank = UnitRank(match.Groups["unit"].Value),
+                        Number = ParseNumber(match.Groups["num"].Value),
+                        Inline = true,
+                    });
+                }
+                match = match.NextMatch();
+            }
+        }
+
+        /// <summary>
+        /// 行内标题的结束位置：关键字后先跳过分隔符，然后到空白、标点、下一个“第”或最大长度为止
+        /// </summary>
+        private static int FindInlineTitleEnd(string text, int unitEnd, int lineEnd)
+        {
+            int i = unitEnd;
+            // 关键字后面的分隔（“第一章 风起”“第一章：风起”）
+            while (i < lineEnd && (text[i] == ' ' || text[i] == '\t' || text[i] == ':' || text[i] == '：'))
+            {
+                i++;
+            }
+            int limit = Math.Min(lineEnd, unitEnd + InlineTitleMaxRest);
+            for (; i < limit; i++)
+            {
+                char c = text[i];
+                if (c == '\u3000' || c == '\t' || c == '第' || "。！？!?，,；;…“”「」『』\"".IndexOf(c) >= 0)
+                {
+                    break;
+                }
+                if (c == ' ')
+                {
+                    // 标题文字之后的空格：标题到此为止
+                    break;
+                }
+            }
+            return i;
+        }
+
+        /// <summary>
+        /// 行内标题必须与前后的同类标题编号衔接（前一个同类标题比它小 1，或后一个比它大 1），
+        /// 以去掉“这是第一部电影”“我看完了第一章”之类的正文
+        /// </summary>
+        private static List<Candidate> FilterInline(List<Candidate> candidates)
+        {
+            List<Candidate> result = new List<Candidate>(candidates.Count);
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                Candidate c = candidates[i];
+                if (c.Inline)
+                {
+                    if (c.Number <= 0 || !(NeighborNumber(candidates, i, -1) == c.Number - 1
+                        || NeighborNumber(candidates, i, 1) == c.Number + 1))
+                    {
+                        continue;
+                    }
+                    // 紧挨着的同类同号标题（标题后正文又提到“第一章”）只留一个：
+                    // 优先带标题文字的，其次是前面的
+                    Candidate previous = result.Count > 0 ? result[result.Count - 1] : null;
+                    if (previous != null && previous.Rank == c.Rank && previous.Number == c.Number)
+                    {
+                        if (previous.Inline && !HasTitleText(previous) && HasTitleText(c))
+                        {
+                            result[result.Count - 1] = c;
+                        }
+                        continue;
+                    }
+                }
+                result.Add(c);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 向前（direction 为 -1）或向后（1）找编号不同的同类候选，返回其编号，没有时返回 -1
+        /// </summary>
+        private static int NeighborNumber(List<Candidate> candidates, int index, int direction)
+        {
+            Candidate c = candidates[index];
+            for (int i = index + direction; i >= 0 && i < candidates.Count; i += direction)
+            {
+                Candidate other = candidates[i];
+                if (other.Rank == c.Rank && other.Number != c.Number)
+                {
+                    return other.Number;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// 标题在关键字之后还有文字（“第一章 风起”而不是只有“第一章”）
+        /// </summary>
+        private static bool HasTitleText(Candidate c)
+        {
+            int unit = c.Title.IndexOfAny("部卷册冊集篇章回话話节節".ToCharArray());
+            return unit >= 0 && unit + 1 < c.Title.Length;
         }
 
         /// <summary>

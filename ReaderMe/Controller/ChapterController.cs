@@ -164,7 +164,8 @@ namespace GPSoft.Tools.ReaderMe.Controller
             int length = text.Length;
             extracting = true;
             UpdateStatus();
-            Task.Run(() => ChapterExtractor.Extract(text)).ContinueWith(task =>
+            bool includeInline = CommonFunc.Config.ChapterInlineTitles;
+            Task.Run(() => ChapterExtractor.Extract(text, includeInline)).ContinueWith(task =>
             {
                 if (id != extractId || !ReferenceEquals(file, book))
                 {
@@ -302,11 +303,16 @@ namespace GPSoft.Tools.ReaderMe.Controller
         }
 
         /// <summary>
-        /// 删除章节（下级章节保留）
+        /// 删除章节（下级章节保留），用来删掉识别错的章节
         /// </summary>
-        public void Remove(Chapter chapter)
+        public void Remove(IEnumerable<Chapter> toRemove)
         {
-            if (chapter != null && chapters.Remove(chapter))
+            if (toRemove == null)
+            {
+                return;
+            }
+            HashSet<Chapter> set = new HashSet<Chapter>(toRemove);
+            if (set.Count > 0 && chapters.RemoveAll(set.Contains) > 0)
             {
                 SaveAndNotify();
             }

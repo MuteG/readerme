@@ -18,12 +18,17 @@
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Background="#FFF0F0F0" LastChildFill="False">
                     <TextBlock Text="目录" FontWeight="Bold" Margin="6,3" VerticalAlignment="Center" DockPanel.Dock="Left" />
+                    <Button x:Name="btnDelete" Content="删除" ToolTip="删除选中的章节（Del），可按住 Ctrl 或 Shift 多选"
+                            Style="{StaticResource ToolButtonStyle}" DockPanel.Dock="Right"
+                            Click="MenuDelete_Click" />
                     <ToggleButton x:Name="btnPin" Content="固定" ToolTip="固定目录面板（不自动隐藏）"
                                   Style="{StaticResource ToolButtonStyle}" DockPanel.Dock="Right"
                                   Checked="BtnPin_Changed" Unchecked="BtnPin_Changed" />
                     <Menu DockPanel.Dock="Right" Background="Transparent" VerticalAlignment="Center">
-                        <MenuItem x:Name="mnuOperations" Header="操作" ToolTip="目录操作">
+                        <MenuItem x:Name="mnuOperations" Header="操作" ToolTip="目录操作" SubmenuOpened="MnuOperations_SubmenuOpened">
                             <MenuItem Header="自动抽取目录" Click="MenuExtract_Click" />
+                            <MenuItem x:Name="mnuItemInline" Header="识别行内标题" IsCheckable="True"
+                                      ToolTip="自动抽取时也识别夹在一行文字中间的“第X章”等标题" Click="MenuInline_Click" />
                             <MenuItem Header="在当前位置添加章节" InputGestureText="Ctrl+K" Click="MenuAdd_Click" />
                             <Separator />
                             <MenuItem Header="全部展开" Click="MenuExpandAll_Click" />
@@ -41,6 +46,7 @@
                 <ListBox x:Name="lstChapters"
                          BorderThickness="0"
                          HorizontalContentAlignment="Stretch"
+                         SelectionMode="Extended"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          VirtualizingPanel.IsVirtualizing="True"
                          VirtualizingPanel.VirtualizationMode="Recycling"
@@ -69,7 +75,7 @@
                             <MenuItem Header="重命名…" Click="MenuRename_Click" />
                             <MenuItem Header="升一级" Click="MenuLevelUp_Click" />
                             <MenuItem Header="降一级" Click="MenuLevelDown_Click" />
-                            <MenuItem Header="删除" Click="MenuDelete_Click" />
+                            <MenuItem Header="删除选中的章节" InputGestureText="Del" Click="MenuDelete_Click" />
                         </ContextMenu>
                     </ListBox.ContextMenu>
                 </ListBox>
