@@ -19,11 +19,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- .NET 官方日志框架，用于记录异常日志 -->
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Resource Include="Clipboard2.ico" />
   </ItemGroup>
 
