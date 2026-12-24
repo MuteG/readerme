@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using GPSoft.Tools.ReaderMe.Common;
-using GPSoft.Tools.ReaderMe.Logging;
 
 namespace GPSoft.Tools.ReaderMe.Model
 {
@@ -88,14 +87,12 @@ namespace GPSoft.Tools.ReaderMe.Model
                     File.Move(oldPath, newPath);
                 }
             }
-            catch (IOException ex)
+            catch (IOException)
             {
                 // 改名失败时保留原文件，章节信息会在打开时重新抽取
-                AppLog.Error(ex, "重命名目录文件时发生了错误。");
             }
-            catch (UnauthorizedAccessException ex)
+            catch (UnauthorizedAccessException)
             {
-                AppLog.Error(ex, "重命名目录文件时发生了错误。");
             }
         }
 

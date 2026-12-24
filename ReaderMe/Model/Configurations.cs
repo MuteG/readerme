@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Windows;
 using GPSoft.Tools.ReaderMe.Common;
 using GPSoft.Tools.ReaderMe.Helper;
-using GPSoft.Tools.ReaderMe.Logging;
 
 namespace GPSoft.Tools.ReaderMe.Model
 {
@@ -54,10 +53,6 @@ namespace GPSoft.Tools.ReaderMe.Model
     {
         public const string CONFIG_FILE_NAME = "ReaderMe.json";
         public const string LEGACY_CONFIG_FILE_NAME = "ReaderMe.xml";
-        /// <summary>
-        /// 默认日志目录：程序所在目录下的 log 文件夹
-        /// </summary>
-        public const string DEFAULT_LOG_PATH = "log";
 
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
         {
@@ -121,7 +116,7 @@ namespace GPSoft.Tools.ReaderMe.Model
         }
 
         /// <summary>
-        /// 获取日志路径（相对路径以程序所在目录为基准）
+        /// 获取日志路径
         /// </summary>
         public string LogPath
         {
@@ -332,17 +327,15 @@ namespace GPSoft.Tools.ReaderMe.Model
                 {
                     data = JsonSerializer.Deserialize<ConfigData>(File.ReadAllText(m_FilePath), JsonOptions);
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    AppLog.Error(ex, "读取配置文件时发生了错误，已备份并重新生成：" + m_FilePath);
                     // 文件损坏时备份后重新生成，避免程序无法启动
                     try
                     {
                         File.Copy(m_FilePath, m_FilePath + ".bak", true);
                     }
-                    catch (Exception backupEx)
+                    catch (Exception)
                     {
-                        AppLog.Error(backupEx, "备份配置文件时发生了错误。");
                     }
                     data = null;
                 }
@@ -391,9 +384,8 @@ namespace GPSoft.Tools.ReaderMe.Model
                 data.Files = xml.GetAllNodeValues<FileInformation>(Constants.XPATH);
                 return data;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                AppLog.Error(ex, "导入旧版配置文件时发生了错误：" + xmlPath);
                 return null;
             }
         }
@@ -403,10 +395,9 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         private void ApplyDefaults()
         {
-            // 旧版本默认写入的“当前目录\LOG”从未使用过，统一改为默认的 log（程序所在目录下）
-            if (string.IsNullOrEmpty(m_Data.LogPath) || Path.GetFileName(m_Data.LogPath) == "LOG")
+            if (string.IsNullOrEmpty(m_Data.LogPath))
             {
-                m_Data.LogPath = DEFAULT_LOG_PATH;
+                m_Data.LogPath = Path.Combine(Directory.GetCurrentDirectory(), "LOG");
             }
             Rect screenArea = SystemParameters.WorkArea;
             if (m_Data.Width <= 0) m_Data.Width = 166;
@@ -439,14 +430,12 @@ namespace GPSoft.Tools.ReaderMe.Model
                 File.WriteAllText(tempPath, JsonSerializer.Serialize(m_Data, JsonOptions));
                 File.Move(tempPath, m_FilePath, true);
             }
-            catch (IOException ex)
+            catch (IOException)
             {
                 // 配置写入失败不影响阅读
-                AppLog.Error(ex, "保存配置文件时发生了错误。");
             }
-            catch (UnauthorizedAccessException ex)
+            catch (UnauthorizedAccessException)
             {
-                AppLog.Error(ex, "保存配置文件时发生了错误。");
             }
         }
 
