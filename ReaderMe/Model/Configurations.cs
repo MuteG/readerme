@@ -14,7 +14,6 @@ namespace GPSoft.Tools.ReaderMe.Model
     /// </summary>
     public sealed class ConfigData
     {
-        public string LogPath { get; set; }
         public int Width { get; set; }
         public int Height { get; set; }
         public int Top { get; set; }
@@ -113,14 +112,6 @@ namespace GPSoft.Tools.ReaderMe.Model
         {
             get { return m_Data.ReadOnly; }
             set { m_Data.ReadOnly = value; Save(); }
-        }
-
-        /// <summary>
-        /// 获取日志路径
-        /// </summary>
-        public string LogPath
-        {
-            get { return m_Data.LogPath; }
         }
 
         /// <summary>
@@ -362,7 +353,6 @@ namespace GPSoft.Tools.ReaderMe.Model
             {
                 XMLHelper xml = new XMLHelper(xmlPath);
                 ConfigData data = new ConfigData();
-                data.LogPath = xml.ReadString("LogPath", "");
                 data.Width = xml.ReadInteger("Width", 0);
                 data.Height = xml.ReadInteger("Height", 0);
                 data.Top = xml.ReadInteger("Top", 0);
@@ -395,10 +385,6 @@ namespace GPSoft.Tools.ReaderMe.Model
         /// </summary>
         private void ApplyDefaults()
         {
-            if (string.IsNullOrEmpty(m_Data.LogPath))
-            {
-                m_Data.LogPath = Path.Combine(Directory.GetCurrentDirectory(), "LOG");
-            }
             Rect screenArea = SystemParameters.WorkArea;
             if (m_Data.Width <= 0) m_Data.Width = 166;
             if (m_Data.Height <= 0) m_Data.Height = 166;
